@@ -1,45 +1,48 @@
 {
   "log": {
-    "level": "info",
-    "disabled": false,
-    "timestamp": true
+    "level": "info"
   },
+  "dns": {},
   "inbounds": [
     {
-      "type": "mixed",
-      "tag": "mixed-in",
-      "listen": "127.0.0.1",
-      "listen_port": 7890,
-      "sniff": true
+      "type": "http",
+      "tag": "http",
+      "listen": "::",
+      "listen_port": 7890
+    },
+    {
+      "type": "socks",
+      "tag": "socks",
+      "listen": "::",
+      "listen_port": 7891
     }
   ],
   "outbounds": [
     {
-      "type": "direct",
-      "tag": "DIRECT"
-    },
-    {
       "type": "http",
-      "tag": "maimai",
+      "tag": "maimai DX 查分器代理",
       "server": "proxy.maimai.lxns.net",
       "server_port": 8080
     },
     {
-      "type": "selector",
-      "tag": "default",
-      "outbounds": ["maimai", "DIRECT"]
+      "type": "direct",
+      "tag": "direct"
     }
   ],
   "route": {
     "rules": [
       {
-        "domain_suffix": ["wahlap.com"],
-        "outbound": "default"
+        "domain_suffix": [
+          "wahlap.com"
+        ],
+        "outbound": "maimai DX 查分器代理"
       },
       {
-        "outbound": "DIRECT"
+        "type": "logical",
+        "logical": "or",
+        "rules": [],
+        "outbound": "direct"
       }
-    ],
-    "final": "DIRECT"
+    ]
   }
 }
