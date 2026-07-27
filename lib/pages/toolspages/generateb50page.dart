@@ -21,26 +21,9 @@ class _GenerateB50PageState extends State<GenerateB50Page> {
 
   Widget image = Text('未生成或错误');
 
-  Future<void> init() async {
-    try {
-      final path = await getApplicationSupportDirectory();
-      if (!mounted) return;
-      setState(() {
-        image = Image.memory(
-          File('${path.path}/tmp/b50.png').readAsBytesSync(),
-          key: const ValueKey(0),
-          errorBuilder: (context, error, stackTrace) => Text('未生成或错误'),
-        );
-      });
-    } catch (e) {
-      log('$e', name: 'generateb50page.dart', level: 1000);
-    }
-  }
-
   @override
   void initState() {
     super.initState();
-    init();
   }
 
   final GlobalKey _globalKey = GlobalKey();

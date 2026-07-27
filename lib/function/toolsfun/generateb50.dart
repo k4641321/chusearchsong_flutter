@@ -351,7 +351,7 @@ Future<Widget> generateb50Body({required BuildContext context}) async {
                               ),
                             ),
                             Text(
-                              'Rating: ${i['rating'].toString().substring(0, 5)}',
+                              'Rating: ${i['rating'].toString().length > 5 ? i['rating'].toString().substring(0, 5) : i['rating'].toString()}',
                               style: TextStyle(
                                 fontSize: 15,
                                 color: Colors.white,
@@ -502,7 +502,7 @@ Future<Widget> generateb50Body({required BuildContext context}) async {
                               ),
                             ),
                             Text(
-                              'Rating: ${i['rating'].toString().substring(0, 5)}',
+                              'Rating: ${i['rating'].toString().length > 5 ? i['rating'].toString().substring(0, 5) : i['rating'].toString()}',
                               style: TextStyle(
                                 fontSize: 15,
                                 color: Colors.white,
