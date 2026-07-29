@@ -29,7 +29,7 @@ class _GenerateB50PageState extends State<GenerateB50Page> {
     final boundary =
         key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (boundary == null) return null;
-    return await boundary.toImage(pixelRatio: 2.0); // pixelRatio 控制清晰度
+    return await boundary.toImage(pixelRatio: 1.0); // pixelRatio 控制清晰度
   }
 
   Widget b50Body = Text('未生成');
@@ -105,6 +105,9 @@ class _GenerateB50PageState extends State<GenerateB50Page> {
                 child: TextButton(
                   onPressed: () async {
                     try {
+                      ScaffoldMessenger.of(
+                        context,
+                      ).showSnackBar(SnackBar(content: Text('正在生成，请不要重复点击')));
                       final image = await captureWidget(_globalKey);
                       final byteData = await image?.toByteData(format: .png);
                       final pngBytes = byteData?.buffer.asUint8List();
