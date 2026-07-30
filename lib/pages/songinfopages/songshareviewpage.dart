@@ -100,7 +100,7 @@ class _SongshareviewpageState extends State<Songshareviewpage> {
                           );
                         }
                       } catch (e) {
-                        log('$e', name: 'generateb50page.dart', level: 1000);
+                        log('$e', name: 'songshareviewpage.dart', level: 1000);
                       }
                     },
                     child: Text('分享'),

@@ -261,15 +261,14 @@ Future<List<dynamic>> filter(
   } else {
     List songresult2 = [];
     try {
-      if (genre.isNotEmpty && RegExp(r'^-?\d+$').hasMatch(genre.trim())) {
-        int genreId = int.parse(genre.trim());
-        for (var j in songData['genres']) {
-          if (j['id'] == genreId) {
-            genre = j['genre'];
-            break;
-          }
+      int genreId = int.parse(genre);
+      for (var j in songData['genres']) {
+        if (j['id'] == genreId) {
+          genre = j['genre'];
+          break;
         }
       }
+
       for (var i in songresultMap) {
         if (i['genre'] == genre) {
           songresult2.add(i);
