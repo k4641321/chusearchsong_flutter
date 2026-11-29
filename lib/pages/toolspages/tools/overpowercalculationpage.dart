@@ -47,7 +47,7 @@ class _OverpowercalculationpageState extends State<Overpowercalculationpage> {
           result = Text('Over Power: ${(level + 2) * 5 + (1.25 + 3.75)}');
         });
         return;
-      } else if (score >= 1007501) {
+      } else if (score >= 1007500) {
         setState(() {
           result = Text('Over Power: ${(level + 2) * 5 + xz1 + xz2}');
         });

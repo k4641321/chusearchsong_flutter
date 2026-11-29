@@ -25,7 +25,7 @@ Future<Widget> aj50Body({
 
   List<Widget> b50body = [];
   Widget b50 = Column(children: b50body);
-  Widget title = buildB50PlayerInfoWidget(playerdata);
+  Widget title = buildB50PlayerInfoWidget(playerdata: playerdata);
   // final ScrollController _scrollController = ScrollController();
   double b30Rating = 0;
   //底部信息

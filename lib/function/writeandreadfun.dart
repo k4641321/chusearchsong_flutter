@@ -429,6 +429,8 @@ class SongDataStore {
   Map<String, dynamic> collectionPlate = {};
   Map<String, dynamic> collectionIcons = {};
   Map<String, dynamic> latestVersion = {};
+  Map<String, dynamic> weekData = {};
+  Map<String, dynamic> monthData = {};
 
   List zxzrSongsData = [];
   List segaCharacters = [];
@@ -529,5 +531,19 @@ class SongDataStore {
     ]);
 
     loaded = true;
+  }
+
+  Future<void> loadWeekData() async {
+    if (weekData.isNotEmpty || monthData.isNotEmpty) return;
+    try {
+      weekData = jsonDecode(await requestHotSong('week'))['data'];
+    } catch (e, s) {
+      log('$e\n$s');
+    }
+    try {
+      monthData = jsonDecode(await requestHotSong('month'))['data'];
+    } catch (e, s) {
+      log('$e\n$s');
+    }
   }
 }

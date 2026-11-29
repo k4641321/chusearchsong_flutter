@@ -15,6 +15,9 @@ class Overpowerprogress extends StatefulWidget {
 class _OverpowerprogressState extends State<Overpowerprogress> {
   final ScrollController _scrollController = ScrollController();
 
+  double totalOverPower = 0;
+  double playerOverPower = 0;
+
   Map<String, dynamic> songsData = {};
   Map<dynamic, dynamic> overPowerData = {};
 
@@ -25,7 +28,7 @@ class _OverpowerprogressState extends State<Overpowerprogress> {
   List selectedOther = [];
   int selectedifPlay = -1;
   bool specificNumber = false;
-  bool _showFilter = false;
+  bool _showFilter = true;
 
   List difflist = [];
   List chartColorlist = [];
@@ -196,6 +199,15 @@ class _OverpowerprogressState extends State<Overpowerprogress> {
           );
         }
       }
+      for (var i in overPowerData.keys) {
+        totalOverPower = totalOverPower + overPowerData[i]['total'];
+      }
+      // List songidlist = [];
+      // for (var i in playerAllScore) {
+
+      //   playerOverPower = playerOverPower + (i['over_power'] ?? 0);
+      // }
+
       // print(diffset);
       difflist = diffset.toList()..sort((a, b) => (b as double).compareTo(a));
       _buildDifficultyWrapWidget();
@@ -237,6 +249,35 @@ class _OverpowerprogressState extends State<Overpowerprogress> {
 
           child: Column(
             children: [
+              // Padding(
+              //   padding: EdgeInsetsGeometry.all(8),
+              //   child: Card(
+              //     child: Padding(
+              //       padding: EdgeInsetsGeometry.all(8),
+              //       child: Row(
+              //         children: [
+              //           Expanded(
+              //             child: Column(
+              //               // mainAxisAlignment: MainAxisAlignment.center,
+              //               // crossAxisAlignment: CrossAxisAlignment.center,
+              //               children: [
+              //                 Text(
+              //                   'OverPower总览',
+              //                   style: TextStyle(
+              //                     fontSize: 20,
+              //                     fontWeight: FontWeight.bold,
+              //                   ),
+              //                 ),
+              //                 const Divider(),
+              //                 Text('$playerOverPower / $totalOverPower'),
+              //               ],
+              //             ),
+              //           ),
+              //         ],
+              //       ),
+              //     ),
+              //   ),
+              // ),
               _showFilter
                   ? Column(
                       children: [
