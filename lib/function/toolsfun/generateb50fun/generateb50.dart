@@ -16,6 +16,8 @@ Future<Widget?> selectb50({
   required bool generateS10,
   required String thunderboltb50,
   required List versionList,
+  required bool shownewbest,
+  required int scorecount,
   String? genre,
   int? n50,
 }) async {
@@ -28,6 +30,7 @@ Future<Widget?> selectb50({
       type: b50type,
       generateS10: generateS10,
       thunderboltb50: thunderboltb50,
+      shownewbest: shownewbest,
     );
   } else if (b50type == 'random50') {
     return await randomb50Body(
@@ -64,6 +67,7 @@ Future<Widget?> selectb50({
       thunderboltb50: thunderboltb50,
       versionlist: versionList,
       n50: n50,
+      scorecount: scorecount,
     );
   }
 }
@@ -336,7 +340,9 @@ Future<Widget> generateb50Body({
   required String type,
   required bool generateS10,
   required String thunderboltb50,
+  required bool shownewbest,
 }) async {
+  List nonstandardlist = ['个人理论50', '理论50'];
   if (type == '个人理论50') {
     for (var i in b50data['bests']) {
       for (var j in songsData['songs']) {
@@ -498,7 +504,7 @@ Future<Widget> generateb50Body({
         break;
       }
     }
-    if (type != 'b50') {
+    if (nonstandardlist.contains(type)) {
       i['score'] = 1010000;
       i['rank'] = 'sssp';
       i['clear'] = 'clear';
@@ -565,9 +571,9 @@ Future<Widget> generateb50Body({
     children: b20rowbody,
   );
   row = 0;
-  b30Rating = 0;
+  double b20Rating = 0;
   for (var i in b50data['new_bests']) {
-    b30Rating = b30Rating + i['rating'];
+    b20Rating = b20Rating + i['rating'];
     double diffvalue = 0;
     String songname;
     if ((i['song_name'] as String).length > 14) {
@@ -586,7 +592,7 @@ Future<Widget> generateb50Body({
         break;
       }
     }
-    if (type != 'b50') {
+    if (nonstandardlist.contains(type)) {
       i['score'] = 1010000;
       i['rank'] = 'sssp';
       i['clear'] = 'clear';
@@ -643,7 +649,7 @@ Future<Widget> generateb50Body({
   //b20文字
   Widget b20text = buildB50Text(
     "B20",
-    (b30Rating / b50data['new_bests'].length).toStringAsFixed(2),
+    (b20Rating / b50data['new_bests'].length).toStringAsFixed(2),
   );
 
   Widget s10text = SizedBox.shrink();
@@ -746,7 +752,7 @@ Future<Widget> generateb50Body({
   }
   Widget fontter = buildB50Fontter(theory50);
 
-  if (type != 'b50') {
+  if (nonstandardlist.contains(type)) {
     totalRating =
         totalRating / (b50data['new_bests'].length + b50data['bests'].length);
 
@@ -755,10 +761,17 @@ Future<Widget> generateb50Body({
           ? totalRating.toString().substring(0, 5)
           : totalRating.toString(),
     );
+  } else if (type == 'b50' && shownewbest == false) {
+    totalRating = b30Rating / b50data['bests'].length;
+    playerdata['rating'] = double.parse(
+      totalRating.toString().length > 5
+          ? totalRating.toString().substring(0, 5)
+          : totalRating.toString(),
+    );
   }
 
   //玩家信息
-  Widget title = buildB50PlayerInfoWidget(playerdata);
+  Widget title = buildB50PlayerInfoWidget(playerdata: playerdata);
   //背景绘制
 
   double extraHeight = 0;
@@ -802,7 +815,15 @@ Future<Widget> generateb50Body({
           ? Column(
               children: [
                 Row(
-                  children: [title, b30text, b30, b20text, b20, s10text, s10],
+                  children: [
+                    title,
+                    b30text,
+                    b30,
+                    shownewbest ? b20text : SizedBox.shrink(),
+                    shownewbest ? b20 : SizedBox.shrink(),
+                    s10text,
+                    s10,
+                  ],
                 ),
                 fontter,
               ],
@@ -812,8 +833,8 @@ Future<Widget> generateb50Body({
                 title,
                 b30text,
                 b30,
-                b20text,
-                b20,
+                shownewbest ? b20text : SizedBox.shrink(),
+                shownewbest ? b20 : SizedBox.shrink(),
                 s10text,
                 s10,
                 fontter,
@@ -1198,7 +1219,10 @@ Widget buildB50Fontter(String type) {
   );
 }
 
-Widget buildB50PlayerInfoWidget(Map<String, dynamic> playerdata) {
+Widget buildB50PlayerInfoWidget({
+  required Map<String, dynamic> playerdata,
+  double? rating,
+}) {
   Widget characterimage = SizedBox.shrink();
   if (playerdata['character'] != null) {
     characterimage = Image.network(
@@ -1255,11 +1279,11 @@ Widget buildB50PlayerInfoWidget(Map<String, dynamic> playerdata) {
                         ),
                       ),
                       Text(
-                        'Rating:   ${playerdata['rating'].toDouble().toStringAsFixed(2)}',
+                        'Rating:   ${rating ?? playerdata['rating'].toDouble().toStringAsFixed(2)}',
                         style: TextStyle(
                           fontSize: 25,
                           color: ratingColor(
-                            rating: playerdata['rating'].toDouble(),
+                            rating: rating ?? playerdata['rating'].toDouble(),
                           ),
                           shadows: [Shadow(color: Colors.black, blurRadius: 3)],
                         ),

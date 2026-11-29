@@ -28,7 +28,7 @@ Future<Widget> randomb50Body({
   //先定义所需的变量
   List<Widget> b50body = [];
   Widget b50 = Column(children: b50body);
-  Widget title = buildB50PlayerInfoWidget(playerdata);
+
   // final ScrollController _scrollController = ScrollController();
   double b50Rating = 0;
 
@@ -355,6 +355,11 @@ Future<Widget> randomb50Body({
     extraHeight = extraHeight + 200 * randomb50.length;
     width = 5910 / 8 + 75;
   }
+
+  Widget title = buildB50PlayerInfoWidget(
+    playerdata: playerdata,
+    rating: double.parse((b50Rating / randomb50.length).toStringAsFixed(2)),
+  );
 
   Widget result = Container(
     width: width,

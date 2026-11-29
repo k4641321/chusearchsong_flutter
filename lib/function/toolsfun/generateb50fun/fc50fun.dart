@@ -25,7 +25,7 @@ Future<Widget> fc50Body({
   //先定义所需的变量
   List<Widget> b50body = [];
   Widget b50 = Column(children: b50body);
-  Widget title = buildB50PlayerInfoWidget(playerdata);
+  Widget title = buildB50PlayerInfoWidget(playerdata: playerdata);
   // final ScrollController _scrollController = ScrollController();
 
   //底部信息

@@ -11,6 +11,7 @@ Future<Widget> generateother50Body({
   required String? genreorversion,
   required String thunderboltb50,
   required List versionlist,
+  required int scorecount,
   int? n50,
 }) async {
   //筛选曲目
@@ -92,15 +93,15 @@ Future<Widget> generateother50Body({
     n50 = n50.clamp(0, resultScoreList.length);
     resultScoreList = resultScoreList.sublist(0, n50);
   } else {
-    if (resultScoreList.length > 50) {
-      resultScoreList = resultScoreList.sublist(0, 50);
+    if (resultScoreList.length > scorecount) {
+      resultScoreList = resultScoreList.sublist(0, scorecount);
     }
   }
 
   //先定义所需的变量
   List<Widget> b50body = [];
   Widget b50 = Column(children: b50body);
-  Widget title = buildB50PlayerInfoWidget(playerdata);
+
   // final ScrollController _scrollController = ScrollController();
   double b30Rating = 0;
 
@@ -189,7 +190,7 @@ Future<Widget> generateother50Body({
   //b50文字
   //b50文字
   Widget b50text = buildB50Text(
-    'B50',
+    'B${resultScoreList.length}',
     (b30Rating / resultScoreList.length).toStringAsFixed(2),
   );
 
@@ -215,6 +216,13 @@ Future<Widget> generateother50Body({
     extraHeight = extraHeight + 219 * resultScoreList.length;
     width = 5910 / 8 + 75;
   }
+
+  Widget title = buildB50PlayerInfoWidget(
+    playerdata: playerdata,
+    rating: double.parse(
+      (b30Rating / resultScoreList.length).toStringAsFixed(2),
+    ),
+  );
 
   Widget result = Container(
     width: width,

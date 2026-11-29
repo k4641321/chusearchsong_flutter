@@ -3,7 +3,6 @@ import 'dart:developer';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:chusearchsong_flutter/function/commonfun.dart';
-import 'package:chusearchsong_flutter/function/request.dart';
 import 'package:chusearchsong_flutter/function/toolsfun/levelcompletionprogresspagefun/sharelevelcompletionprogresspagefun.dart';
 import 'package:chusearchsong_flutter/function/toolsfun/playerinfopagefun.dart';
 import 'package:chusearchsong_flutter/function/writeandreadfun.dart';
@@ -135,8 +134,16 @@ class _IndexpageState extends State<Indexpage> {
     try {
       playerInfoData = await (await ReadData.create()).readPlayerInfoData();
       songsData = SongDataStore.instance.songsData;
-      weekData = jsonDecode(await requestHotSong('week'))['data'];
-      monthData = jsonDecode(await requestHotSong('month'))['data'];
+      if (weekData.isEmpty || monthData.isEmpty) {
+        await SongDataStore.instance.loadWeekData();
+        weekData = SongDataStore.instance.weekData;
+        monthData = SongDataStore.instance.monthData;
+      } else {
+        weekData = SongDataStore.instance.weekData;
+        monthData = SongDataStore.instance.monthData;
+      }
+      // weekData = jsonDecode(await requestHotSong('week'))['data'];
+      // monthData = jsonDecode(await requestHotSong('month'))['data'];
       setState(() {});
       _update();
     } catch (e, s) {
