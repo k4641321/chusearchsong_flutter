@@ -97,9 +97,10 @@ flutter目前是边学边写的，**有答辩代码是超级非常正常的**，
 
 # 赞助
 赏杯奶茶钱呗(  
+使用微信赞赏码
+![zsm](zsm.png)  
+或者使用爱发电  
 ![Static Badge](https://img.shields.io/badge/%E7%82%B9%E5%87%BB%E8%B7%B3%E8%BD%AC-%23B300FF?style=for-the-badge&logo=afdian&logoColor=%23B300FF&label=%E4%BD%BF%E7%94%A8%E7%88%B1%E5%8F%91%E7%94%B5&link=https%3A%2F%2Fifdian.net%2Fa%2Fk4641321)  
-或者使用微信赞赏码
-![zsm](zsm.png)
 
 # 更新日志
 越来越多了，集合到一个文件里了
