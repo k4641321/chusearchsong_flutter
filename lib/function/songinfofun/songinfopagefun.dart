@@ -288,7 +288,9 @@ Future<List<Widget>> returnDiffTabBarView({
 }) async {
   List<Widget> result = [];
   try {
-    Map<String, dynamic> songInfo = await getSongInfo(songbasedata['id']);
+    Map<String, dynamic> songInfo = await requestSongInfo(
+      id: songbasedata['id'],
+    );
     List diffs = songInfo['difficulties'];
     //添加谱面信息
     if (!context.mounted) return result;
@@ -576,7 +578,7 @@ Future<List<Widget>> returnSongInformation({
   try {
     List<Widget> information = [];
     Map<String, dynamic> songInfo = {};
-    songInfo = await getSongInfo(songid);
+    songInfo = await requestSongInfo(id: songid);
     if (songInfo.isNotEmpty) {
       if (songInfo.keys.contains('map')) {
         information.add(const Divider());

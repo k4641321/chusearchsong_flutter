@@ -468,10 +468,18 @@ Future<String> requestSongData() async {
 }
 
 //获取单曲歌曲详细信息
-Future<Map<String, dynamic>> getSongInfo(int id) async {
+Future<Map<String, dynamic>> requestSongInfo({
+  required int id,
+  int? version,
+}) async {
   final response = await get(
-    Uri.parse('https://maimai.lxns.net/api/v0/chunithm/song/$id'),
+    Uri.parse(
+      'https://maimai.lxns.net/api/v0/chunithm/song/$id${version != null ? "?version=$version" : ''}',
+    ),
   );
+  // print(
+  //   'https://maimai.lxns.net/api/v0/chunithm/song/$id${version != null ? "?version=$version" : ''}',
+  // );
   if (response.statusCode != 200) {
     throw Exception('请求失败，状态码：${response.statusCode}');
   }

@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 
 Future<Widget> returnSongShareView({required int songid}) async {
   List<Widget> result = [];
-  Map<String, dynamic> songdata = await getSongInfo(songid);
+  Map<String, dynamic> songdata = await requestSongInfo(id: songid);
 
   String returndiffenglish({required int diffindex}) {
     switch (diffindex) {
