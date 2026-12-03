@@ -21,6 +21,7 @@ class _GenerateB50PageState extends State<GenerateB50Page> {
   Map<String, dynamic> songsData = {};
   Map<String, dynamic> playerdata = {};
   Map<String, dynamic> workingplayerdata = {};
+  Map<String, dynamic> workingSongsData = {};
   List allscoredata = [];
   String? genreorversion;
   Map<String, dynamic> b50data = {};
@@ -31,7 +32,9 @@ class _GenerateB50PageState extends State<GenerateB50Page> {
   List versionlist = [];
   bool _newBest = true;
   int _scorecount = 50;
-
+  Map<String, dynamic> historicalVersion =
+      SongDataStore.instance.historicalVersion;
+  int _selectedHistoricalVersion = 24000;
   bool _showoption = true;
 
   Future<void> init() async {
@@ -262,6 +265,25 @@ class _GenerateB50PageState extends State<GenerateB50Page> {
                                       );
                                     },
                                   ),
+                                );
+                              } else if (selectedType == "历史版本50") {
+                                List<Widget> children = [];
+                                for (var i in historicalVersion.keys) {
+                                  children.add(
+                                    ListTile(
+                                      title: Text(i),
+                                      onTap: () {
+                                        _selectedHistoricalVersion =
+                                            historicalVersion[i];
+                                        Navigator.pop(context);
+                                      },
+                                    ),
+                                  );
+                                }
+                                showDialog(
+                                  context: context,
+                                  builder: (context) =>
+                                      SimpleDialog(children: children),
                                 );
                               }
                             },
@@ -495,10 +517,13 @@ class _GenerateB50PageState extends State<GenerateB50Page> {
                                 workingplayerdata = json.decode(
                                   json.encode(playerdata),
                                 );
+                                workingSongsData = json.decode(
+                                  json.encode(songsData),
+                                );
                                 Widget? result = await selectb50(
                                   b50type: selectedType,
                                   context: context,
-                                  songsData: songsData,
+                                  songsData: workingSongsData,
                                   playerdata: workingplayerdata,
                                   allscoredata: allscoredata,
                                   genre: genreorversion,
@@ -509,6 +534,7 @@ class _GenerateB50PageState extends State<GenerateB50Page> {
                                   versionList: versionlist,
                                   shownewbest: _newBest,
                                   scorecount: _scorecount,
+                                  historicalVersion: _selectedHistoricalVersion,
                                 );
                                 setState(() {
                                   if (result != null) {

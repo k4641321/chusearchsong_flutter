@@ -9,13 +9,14 @@ Future<Widget> randomb50Body({
   required Map<String, dynamic> playerdata,
   required List allscoredata,
   required String thunderboltb50,
+  int? count,
 }) async {
   //开抽
   List randomb50;
   final random = List.from(allscoredata);
   random.shuffle(Random());
   randomb50 = [];
-  for (var i = 0; i < 50; i++) {
+  for (var i = 0; i < (count ?? 50); i++) {
     var score = random.removeAt(0); // 取出并移除第一个元素
     if (score['level_index'] != 5) {
       randomb50.add(score);
@@ -337,7 +338,7 @@ Future<Widget> randomb50Body({
 
   //b50文字
   Widget b30text = buildB50Text(
-    'R50',
+    'R${count ?? 50}',
     (b50Rating / randomb50.length).toStringAsFixed(2),
   );
 

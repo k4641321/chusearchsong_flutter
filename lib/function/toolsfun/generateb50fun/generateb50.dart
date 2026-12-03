@@ -18,6 +18,7 @@ Future<Widget?> selectb50({
   required List versionList,
   required bool shownewbest,
   required int scorecount,
+  required int historicalVersion,
   String? genre,
   int? n50,
 }) async {
@@ -39,6 +40,7 @@ Future<Widget?> selectb50({
       playerdata: playerdata,
       allscoredata: allscoredata,
       thunderboltb50: thunderboltb50,
+      count: scorecount,
     );
   } else if (b50type == 'aj30') {
     return await aj50Body(
@@ -68,6 +70,7 @@ Future<Widget?> selectb50({
       versionlist: versionList,
       n50: n50,
       scorecount: scorecount,
+      historicalVersion: historicalVersion,
     );
   }
 }
@@ -863,6 +866,7 @@ Widget buildTypeDropdownMenu({required ValueChanged onSelected}) {
     DropdownMenuEntry(value: 'BN', label: 'BN'),
     DropdownMenuEntry(value: '世界末日50', label: '世界末日50'),
     DropdownMenuEntry(value: '版本区间50', label: '版本区间50'),
+    DropdownMenuEntry(value: '历史版本50', label: '历史版本50'),
   ];
   return DropdownMenu(
     selectOnly: true,

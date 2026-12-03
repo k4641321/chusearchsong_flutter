@@ -431,6 +431,13 @@ class SongDataStore {
   Map<String, dynamic> latestVersion = {};
   Map<String, dynamic> weekData = {};
   Map<String, dynamic> monthData = {};
+  Map<String, dynamic> historicalVersion = {
+    "中二节奏NEW!!": 20000,
+    "中二节奏2024": 20500,
+    "中二节奏2025": 22000,
+    "中二节奏2026": 23000,
+    "中二节奏2027": 24000,
+  };
 
   List zxzrSongsData = [];
   List segaCharacters = [];

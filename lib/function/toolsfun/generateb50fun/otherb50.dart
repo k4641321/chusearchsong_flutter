@@ -1,3 +1,6 @@
+import 'dart:developer';
+
+import 'package:chusearchsong_flutter/function/request.dart';
 import 'package:chusearchsong_flutter/function/toolsfun/generateb50fun/generateb50.dart';
 import 'package:flutter/material.dart';
 
@@ -12,6 +15,7 @@ Future<Widget> generateother50Body({
   required String thunderboltb50,
   required List versionlist,
   required int scorecount,
+  required int historicalVersion,
   int? n50,
 }) async {
   //筛选曲目
@@ -83,6 +87,45 @@ Future<Widget> generateother50Body({
         }
       }
     }
+  } else if (type == "历史版本50") {
+    Set oldSongIdsSet = {};
+    List oldsongsData = [];
+    List<Future> requestTask = [];
+    List<List<Future>> requestTaskList = [];
+    for (var i in allscoredata) {
+      for (var j in songsData['songs']) {
+        if (i['id'] == j['id']) {
+          if (j['version'] < historicalVersion) {
+            oldSongIdsSet.add(j['id']);
+          } else {
+            oldsongsData.add(j);
+            // print(j);
+          }
+        }
+      }
+    }
+    List oldSongIdsList = oldSongIdsSet.toList();
+    const int batchSize = 5;
+    for (var start = 0; start < oldSongIdsList.length; start += batchSize) {
+      final int end = start + batchSize > oldSongIdsList.length
+          ? oldSongIdsList.length
+          : start + batchSize;
+      final List batch = oldSongIdsList.sublist(start, end);
+      final results = await Future.wait(
+        batch.map((id) async {
+          try {
+            return await requestSongInfo(id: id, version: historicalVersion);
+          } catch (e) {
+            return null;
+          }
+        }),
+      );
+      oldsongsData.addAll(results.whereType<Map<String, dynamic>>());
+    }
+
+    songsData['songs'] = oldsongsData;
+    resultScoreList = allscoredata;
+    log(songsData['songs'].length.toString());
   } else {
     resultScoreList = allscoredata;
   }
@@ -187,7 +230,6 @@ Future<Widget> generateother50Body({
     b50body.add(b50row);
   }
 
-  //b50文字
   //b50文字
   Widget b50text = buildB50Text(
     'B${resultScoreList.length}',
