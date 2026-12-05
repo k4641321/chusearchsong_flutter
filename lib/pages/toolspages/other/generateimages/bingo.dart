@@ -583,7 +583,7 @@ class _BingoState extends State<Bingo> {
                             bytes: imageBytes,
                             type: FileType.custom,
                             allowedExtensions: [
-                              '${config['generatesettings']?['preferredformat'] ?? '.png'}',
+                              '${config['generatesettings']?['preferredformat'] ?? 'png'}',
                             ],
                           );
                           if (!context.mounted) return;

@@ -837,7 +837,7 @@ class _ChartsharepageState extends State<Chartsharepage> {
                             bytes: imageBytes,
                             type: FileType.custom,
                             allowedExtensions: [
-                              '${config['generatesettings']?['preferredformat'] ?? '.png'}',
+                              '${config['generatesettings']?['preferredformat'] ?? 'png'}',
                             ],
                           );
                           if (!context.mounted) return;

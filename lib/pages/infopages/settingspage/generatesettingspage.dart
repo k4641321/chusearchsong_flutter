@@ -152,8 +152,7 @@ class _GeneratesettingspageState extends State<Generatesettingspage> {
                       ListTile(
                         title: Text('PNG'),
                         onTap: () async {
-                          config['generatesettings']['preferredformat'] =
-                              '.png';
+                          config['generatesettings']['preferredformat'] = 'png';
                           await (await WriteData.create()).writeConfig(config);
                           _loadConfig();
                           if (!context.mounted) return;
@@ -163,8 +162,7 @@ class _GeneratesettingspageState extends State<Generatesettingspage> {
                       ListTile(
                         title: Text('JPG'),
                         onTap: () async {
-                          config['generatesettings']['preferredformat'] =
-                              '.jpg';
+                          config['generatesettings']['preferredformat'] = 'jpg';
                           await (await WriteData.create()).writeConfig(config);
                           _loadConfig();
                           if (!context.mounted) return;
@@ -175,7 +173,7 @@ class _GeneratesettingspageState extends State<Generatesettingspage> {
                         title: Text('Webp'),
                         onTap: () async {
                           config['generatesettings']['preferredformat'] =
-                              '.webp';
+                              'webp';
                           await (await WriteData.create()).writeConfig(config);
                           _loadConfig();
                           if (!context.mounted) return;

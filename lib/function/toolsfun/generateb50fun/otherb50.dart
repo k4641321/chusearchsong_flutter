@@ -1,7 +1,6 @@
-import 'dart:developer';
-
 import 'package:chusearchsong_flutter/function/request.dart';
 import 'package:chusearchsong_flutter/function/toolsfun/generateb50fun/generateb50.dart';
+import 'package:chusearchsong_flutter/function/toolsfun/ratingcalculatorpagefun.dart';
 import 'package:flutter/material.dart';
 
 //寸B50
@@ -20,6 +19,8 @@ Future<Widget> generateother50Body({
 }) async {
   //筛选曲目
   List resultScoreList = [];
+  List oldVersionScoreList = [];
+  List newVersionScoreList = [];
   if (type == '寸50') {
     for (var i in allscoredata) {
       if (i['score'] < 1007500 && i['score'] >= 1007000) {
@@ -90,15 +91,15 @@ Future<Widget> generateother50Body({
   } else if (type == "历史版本50") {
     Set oldSongIdsSet = {};
     List oldsongsData = [];
-    List<Future> requestTask = [];
-    List<List<Future>> requestTaskList = [];
     for (var i in allscoredata) {
       for (var j in songsData['songs']) {
         if (i['id'] == j['id']) {
           if (j['version'] < historicalVersion) {
             oldSongIdsSet.add(j['id']);
+            oldVersionScoreList.add(i);
           } else {
             oldsongsData.add(j);
+            newVersionScoreList.add(i);
             // print(j);
           }
         }
@@ -124,8 +125,38 @@ Future<Widget> generateother50Body({
     }
 
     songsData['songs'] = oldsongsData;
-    resultScoreList = allscoredata;
-    log(songsData['songs'].length.toString());
+    oldVersionScoreList.sort((a, b) => b['rating'].compareTo(a['rating']));
+    if (oldVersionScoreList.length > 30) {
+      resultScoreList = oldVersionScoreList.sublist(0, 30);
+    } else {
+      resultScoreList = oldVersionScoreList;
+    }
+    newVersionScoreList.sort((a, b) => b['rating'].compareTo(a['rating']));
+    if (newVersionScoreList.length > 20) {
+      newVersionScoreList = newVersionScoreList.sublist(0, 20);
+    }
+    for (var i in songsData['songs']) {
+      for (var j in oldVersionScoreList) {
+        for (var k in i['difficulties']) {
+          if (k['difficulty'] == j['level_index']) {
+            j['rating'] = calculatorRating(
+              scorestr: j['score'].toString(),
+              diffstr: k['level_value'].toString(),
+            );
+          }
+        }
+      }
+      for (var j in newVersionScoreList) {
+        for (var k in i['difficulties']) {
+          if (k['difficulty'] == j['level_index']) {
+            j['rating'] = calculatorRating(
+              scorestr: j['score'].toString(),
+              diffstr: k['level_value'].toString(),
+            );
+          }
+        }
+      }
+    }
   } else {
     resultScoreList = allscoredata;
   }
@@ -192,6 +223,7 @@ Future<Widget> generateother50Body({
       fontSize = 8;
     }
 
+    if (!context.mounted) return Text('!context.mounted');
     b50rowbody.add(
       buildB50SongCard(
         songsData: songsData,
@@ -236,6 +268,101 @@ Future<Widget> generateother50Body({
     (b30Rating / resultScoreList.length).toStringAsFixed(2),
   );
 
+  //b20
+  Widget b20 = SizedBox.shrink();
+  Widget b20text = SizedBox.shrink();
+  double b20rating = 0;
+  if (type == "历史版本50") {
+    //b20绘制
+
+    List<Widget> b20body = [];
+    b20 = Column(children: b20body);
+
+    List<Widget> b20rowbody = [];
+    Widget b20row = Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: b20rowbody,
+    );
+    row = 0;
+    for (var i in newVersionScoreList) {
+      b20rating = b20rating + i['rating'];
+      if (type == '世界末日50') {
+        if (i['level_index'] != 5) continue;
+      } else {
+        if (i['level_index'] == 5) continue;
+      }
+      String songname;
+      if ((i['song_name'] as String).length > 14) {
+        songname = i['song_name'].substring(0, 14) + '...';
+      } else {
+        songname = i['song_name'];
+      }
+      double diffvalue = 0;
+      int originid = i['id'];
+      for (var j in songsData['songs']) {
+        if (i['id'] == j['id']) {
+          for (var k in j['difficulties']) {
+            if (i['level_index'] == k['difficulty']) {
+              diffvalue = k['level_value'].toDouble();
+              if (type == '世界末日50') {
+                originid = k['origin_id'];
+              }
+            }
+          }
+          break;
+        }
+      }
+
+      double fontSize = 14;
+      if (i['clear'] == 'catastrophy' && i['full_combo'] == null) {
+        fontSize = 6;
+      } else if (i['clear'] == 'absolute' && i['full_combo'] == null) {
+        fontSize = 8;
+      }
+
+      if (!context.mounted) return Text('!context.mounted');
+      b20rowbody.add(
+        buildB50SongCard(
+          songsData: songsData,
+          i: i,
+          fontSize: fontSize,
+          diffvalue: diffvalue,
+          songname: songname,
+          songcount: songcount,
+          context: context,
+          orignid: originid,
+        ),
+      );
+      if (row == 9 && thunderboltb50 != "横着的") {
+        b20body.add(b20row);
+        row = 0;
+        b20rowbody = [];
+        b20row = Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: b20rowbody,
+        );
+      } else {
+        row++;
+      }
+      if (thunderboltb50 == '竖着的') {
+        b20body.add(b20row);
+        row = 0;
+        b20rowbody = [];
+        b20row = Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: b20rowbody,
+        );
+      }
+      songcount++;
+    }
+
+    //b20文字
+    b20text = buildB50Text(
+      'B20',
+      (b20rating / newVersionScoreList.length).toStringAsFixed(2),
+    );
+  }
+
   //底部信息
   Widget fontter = buildB50Fontter(
     '$type B${type != 'BN' ? 50 : songcount - 1}',
@@ -262,7 +389,9 @@ Future<Widget> generateother50Body({
   Widget title = buildB50PlayerInfoWidget(
     playerdata: playerdata,
     rating: double.parse(
-      (b30Rating / resultScoreList.length).toStringAsFixed(2),
+      ((b30Rating + b20rating) /
+              (resultScoreList.length + newVersionScoreList.length))
+          .toStringAsFixed(2),
     ),
   );
 
@@ -283,7 +412,7 @@ Future<Widget> generateother50Body({
                 fontter,
               ],
             )
-          : Column(children: [title, b50text, b50, fontter]),
+          : Column(children: [title, b50text, b50, b20text, b20, fontter]),
     ),
   );
 

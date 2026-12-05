@@ -1,11 +1,10 @@
-import 'dart:convert';
 import 'dart:developer';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:chusearchsong_flutter/function/commonfun.dart';
 import 'package:chusearchsong_flutter/function/toolsfun/levelcompletionprogresspagefun/sharelevelcompletionprogresspagefun.dart';
-import 'package:chusearchsong_flutter/function/toolsfun/playerinfopagefun.dart';
 import 'package:chusearchsong_flutter/function/writeandreadfun.dart';
+import 'package:chusearchsong_flutter/pages/homepages/playeroverviewcard.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -28,7 +27,83 @@ class _IndexpageState extends State<Indexpage> {
   bool isLoading = true;
   final ScrollController _scrollController = ScrollController();
 
+  Widget _buildJacket(int songid, {required double size}) {
+    final String url = 'https://assets2.lxns.net/chunithm/jacket/$songid.png';
+    final Widget image = kIsWeb
+        ? Image.network(
+            url,
+            height: size,
+            width: size,
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) =>
+                Icon(Icons.music_note_rounded, size: size / 2),
+          )
+        : CachedNetworkImage(
+            imageUrl: url,
+            height: size,
+            width: size,
+            fit: BoxFit.cover,
+            errorWidget: (context, url, error) =>
+                Icon(Icons.music_note_rounded, size: size / 2),
+          );
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(width: size, height: size, child: image),
+    );
+  }
+
+  Widget _buildRankTrend(Map<String, dynamic> songData, ColorScheme cs) {
+    final dynamic rank = songData['rank'];
+    final dynamic previousRank = songData['previous_rank'];
+    if (previousRank == null) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        decoration: BoxDecoration(
+          color: cs.primary.withAlpha(38),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          'NEW',
+          style: TextStyle(
+            fontSize: 9,
+            height: 1.3,
+            letterSpacing: 0.6,
+            fontWeight: FontWeight.w800,
+            color: cs.primary,
+          ),
+        ),
+      );
+    }
+    if (rank == previousRank) {
+      return Icon(Icons.remove_rounded, size: 14, color: cs.outline);
+    }
+    final int diff = ((previousRank as num) - (rank as num)).toInt();
+    final bool up = diff > 0;
+    final Color color = up ? Colors.green.shade600 : Colors.red.shade600;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          up ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+          size: 12,
+          color: color,
+        ),
+        Text(
+          '${diff.abs()}',
+          style: TextStyle(
+            fontSize: 11,
+            height: 1.2,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildWeekSongCard(Map<String, dynamic> songData) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
     int songid = songData['id'];
     Map<String, dynamic> songbasedata = {};
     for (var j in songsData['songs']) {
@@ -43,89 +118,129 @@ class _IndexpageState extends State<Indexpage> {
       }
     }
 
-    return InkWell(
-      onTap: () => interSongInfo(
-        songbasedata: songbasedata,
-        songsData: songsData,
-        context: context,
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      color: cs.surfaceContainerHigh.withAlpha(225),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: cs.outlineVariant.withAlpha(50), width: 0.8),
       ),
-      child: Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => interSongInfo(
+          songbasedata: songbasedata,
+          songsData: songsData,
+          context: context,
+        ),
         child: Padding(
-          padding: EdgeInsetsGeometry.all(8),
+          padding: const EdgeInsets.all(10),
           child: Row(
             children: [
-              Padding(
-                padding: EdgeInsetsGeometry.only(right: 5),
-                child: kIsWeb
-                    ? Image.network(
-                        'https://assets2.lxns.net/chunithm/jacket/$songid.png',
-                        height: 75,
-                        width: 75,
-                        errorBuilder: (context, error, stackTrace) =>
-                            Text('图片加载失败'),
-                      )
-                    : CachedNetworkImage(
-                        imageUrl:
-                            'https://assets2.lxns.net/chunithm/jacket/$songid.png',
-                        height: 75,
-                        width: 75,
-                        errorWidget: (context, url, error) => Text('图片加载失败'),
-                      ),
-              ),
+              _buildJacket(songid, size: 62),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      songData['title'],
+                      '${songData['title']}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                        height: 1.25,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${songData['artist']}',
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
+                        fontSize: 12,
+                        height: 1.2,
+                        color: cs.onSurfaceVariant,
                       ),
                     ),
-                    Text(
-                      songData['artist'],
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 1,
-                    ),
-                    Card(
-                      color: diffcolor(diffindex: songData['level_index']),
-                      child: Padding(
-                        padding: EdgeInsetsGeometry.all(5),
-                        child: Text(
-                          '${songData['level']}',
-                          style: TextStyle(color: Colors.white),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: diffcolor(
+                              diffindex: songData['level_index'],
+                            ),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '${songData['level']}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              height: 1.3,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              Padding(
-                padding: EdgeInsetsGeometry.only(left: 5),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 46,
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text('${songData['rank']}'),
-                    songData['previous_rank'] == null
-                        ? const Text('NEW')
-                        : songData['rank'] == songData['previous_rank']
-                        ? const Text('-')
-                        : Text(
-                            "${songData['previous_rank'] - songData['rank']}",
-                            style: TextStyle(
-                              color:
-                                  songData['previous_rank'] - songData['rank'] >
-                                      0
-                                  ? Colors.green
-                                  : Colors.red,
-                            ),
-                          ),
+                    Text(
+                      '${songData['rank']}',
+                      style: TextStyle(
+                        fontSize: 19,
+                        height: 1.1,
+                        fontWeight: FontWeight.w800,
+                        color:
+                            (songData['rank'] is num && songData['rank'] <= 3)
+                            ? cs.primary
+                            : cs.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    _buildRankTrend(songData, cs),
                   ],
                 ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader(String title, IconData icon) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: cs.primary),
+          const SizedBox(width: 8),
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -181,174 +296,66 @@ class _IndexpageState extends State<Indexpage> {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text('主页'), backgroundColor: Colors.transparent),
+      appBar: AppBar(
+        title: const Text(
+          '主页',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+        ),
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        titleSpacing: 20,
+      ),
       body: Scrollbar(
         controller: _scrollController,
         child: SingleChildScrollView(
           controller: _scrollController,
+          padding: const EdgeInsets.only(bottom: 110),
           child: Column(
             children: [
+              PlayerOverviewCard(playerData: playerInfoData),
+              _buildSectionHeader('热门歌曲', Icons.local_fire_department_rounded),
               Padding(
-                padding: EdgeInsetsGeometry.all(8),
-                child: Card(
-                  child: Padding(
-                    padding: EdgeInsetsGeometry.all(15),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('PLAYER OVERVIEW', textAlign: TextAlign.left),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            playerInfoData['character'] != null
-                                ? (kIsWeb
-                                      ? Image.network(
-                                          'https://assets2.lxns.net/chunithm/character/${playerInfoData['character']['id']}.png',
-                                          width: 100,
-                                          height: 100,
-                                          errorBuilder:
-                                              (context, error, stackTrace) =>
-                                                  Text('图片加载失败'),
-                                        )
-                                      : CachedNetworkImage(
-                                          width: 100,
-                                          height: 100,
-                                          imageUrl:
-                                              'https://assets2.lxns.net/chunithm/character/${playerInfoData['character']['id']}.png',
-                                          errorWidget:
-                                              (context, error, stackTrace) =>
-                                                  Text('图片加载失败'),
-                                        ))
-                                : SizedBox(height: 100, width: 100),
-                            Expanded(
-                              child: Column(
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          '${playerInfoData.isNotEmpty ? playerInfoData['name'] : null}',
-                                          style: TextStyle(fontSize: 20),
-                                        ),
-                                      ),
-                                      // SizedBox(width: 10),
-                                      // Text('PLAYER NAME'),
-                                    ],
-                                  ),
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.all(
-                                        Radius.circular(6),
-                                      ),
-                                      color: playerInfoData.isNotEmpty
-                                          ? returnTrophyBackgroundColor(
-                                              playerInfoData['trophy']?['color'],
-                                            )
-                                          : null,
-                                    ),
-                                    padding: EdgeInsets.all(6),
-                                    child: Text(
-                                      playerInfoData.isNotEmpty
-                                          ? (playerInfoData['trophy']?['name'] ??
-                                                'null')
-                                          : 'null',
-
-                                      style: TextStyle(
-                                        color: returnTrophyColor(
-                                          playerInfoData.isNotEmpty
-                                              ? (playerInfoData['trophy']?['color'])
-                                              : null,
-                                        ),
-                                        shadows: [
-                                          Shadow(
-                                            color: returnTrophyColor(
-                                              playerInfoData.isNotEmpty
-                                                  ? (playerInfoData['trophy']?['color'])
-                                                  : null,
-                                            ),
-                                            blurRadius: 3.0,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          '${playerInfoData.isNotEmpty ? playerInfoData['rating'] : null}',
-                                          style: TextStyle(
-                                            fontSize: 30,
-                                            color: ratingColor(
-                                              rating:
-                                                  playerInfoData['rating'] ??
-                                                  -1,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      SizedBox(width: 10),
-                                      Expanded(child: Text('TOTAL RATING')),
-                                    ],
-                                  ),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          'LV. ${playerInfoData.isNotEmpty ? playerInfoData['level'] : null}',
-                                          style: TextStyle(fontSize: 20),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        // Row(
-                        //   children: [
-                        //     Text.rich(
-                        //       TextSpan(
-                        //         text: 'Best35',
-                        //         children: [TextSpan(text: '154')],
-                        //       ),
-                        //     ),
-                        //   ],
-                        // ),
-                      ],
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    color: cs.surfaceContainerHigh.withAlpha(150),
+                  ),
+                  child: SegmentedButton<String>(
+                    style: SegmentedButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      foregroundColor: cs.onSurfaceVariant,
+                      selectedBackgroundColor: cs.primary,
+                      selectedForegroundColor: cs.onPrimary,
+                      side: BorderSide.none,
+                      visualDensity: VisualDensity.compact,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
+                    segments: const [
+                      ButtonSegment(value: 'week', label: Text('周')),
+                      ButtonSegment(value: 'month', label: Text('月')),
+                    ],
+                    selected: {_filter},
+                    onSelectionChanged: (Set<String> newSelection) {
+                      setState(() {
+                        _filter = newSelection.first; // 单选时取第一个
+                      });
+                      _update();
+                    },
                   ),
                 ),
               ),
-              Text(
-                '热门歌曲',
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: SegmentedButton(
-                      segments: [
-                        ButtonSegment(value: 'week', label: Text('周')),
-                        ButtonSegment(value: 'month', label: Text('月')),
-                      ],
-                      selected: {_filter},
-                      onSelectionChanged: (Set<String> newSelection) {
-                        setState(() {
-                          _filter = newSelection.first; // 单选时取第一个
-                        });
-                        _update();
-                      },
-                    ),
-                  ),
-                ],
-              ),
+              const SizedBox(height: 6),
               ListView(
-                physics: NeverScrollableScrollPhysics(),
+                physics: const NeverScrollableScrollPhysics(),
                 shrinkWrap: true,
+                padding: EdgeInsets.zero,
                 children: listChildren,
               ),
             ],

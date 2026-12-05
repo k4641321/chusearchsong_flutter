@@ -397,69 +397,115 @@ class _MyHomePageState extends State<MyHomePage> {
         ),
       ),
       bottomNavigationBar: Padding(
-        padding: const EdgeInsets.only(bottom: 25, left: 25, right: 25),
+        padding: const EdgeInsets.only(bottom: 16, left: 18, right: 18),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(25),
+          borderRadius: BorderRadius.circular(22),
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 2, sigmaY: 2),
+            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
             child: Container(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(25),
+                borderRadius: BorderRadius.circular(22),
                 gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
                   colors: [
-                    Theme.of(
-                      context,
-                    ).colorScheme.primaryContainer.withAlpha(90),
-                    Theme.of(context).colorScheme.surface.withAlpha(50),
+                    Theme.of(context).colorScheme.surface.withAlpha(210),
+                    Theme.of(context).colorScheme.surface.withAlpha(150),
                   ],
                 ),
                 border: Border.all(
-                  color: Colors.white.withAlpha(70),
-                  width: 1.2,
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.outlineVariant.withAlpha(70),
+                  width: 0.8,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withAlpha(40),
-                    blurRadius: 20,
-                    offset: const Offset(0, 8),
+                    color: Colors.black.withAlpha(28),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
                   ),
                 ],
               ),
-              child: NavigationBar(
-                key: _navBarKey,
-                backgroundColor: Colors.transparent,
-                surfaceTintColor: Colors.transparent,
-                elevation: 0,
-                indicatorColor: Theme.of(
-                  context,
-                ).colorScheme.primary.withAlpha(120),
-                selectedIndex: _currentIndex,
-                onDestinationSelected: (index) {
-                  setState(() {
-                    _currentIndex = index;
-                    if (index == 0) {
-                      title = '搜索';
-                    } else if (index == 1) {
-                      title = '收藏';
-                    } else if (index == 2) {
-                      title = '工具';
-                    } else if (index == 3) {
-                      title = '关于';
-                    }
-                  });
-                },
-                destinations: const [
-                  NavigationDestination(icon: Icon(Icons.home), label: '主页'),
-                  NavigationDestination(icon: Icon(Icons.search), label: '搜索'),
-                  NavigationDestination(
-                    icon: Icon(Icons.favorite),
-                    label: '收藏',
-                  ),
-                  NavigationDestination(icon: Icon(Icons.build), label: '工具'),
-                  NavigationDestination(icon: Icon(Icons.info), label: '关于'),
-                ],
+              child: NavigationBarTheme(
+                data: NavigationBarThemeData(
+                  height: 60,
+                  elevation: 0,
+                  backgroundColor: Colors.transparent,
+                  surfaceTintColor: Colors.transparent,
+                  indicatorColor: Theme.of(
+                    context,
+                  ).colorScheme.primary.withAlpha(70),
+                  indicatorShape: const StadiumBorder(),
+                  labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                  iconTheme: WidgetStateProperty.resolveWith((states) {
+                    final selected = states.contains(WidgetState.selected);
+                    return IconThemeData(
+                      size: selected ? 23 : 22,
+                      color: selected
+                          ? Theme.of(context).colorScheme.primary
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
+                    );
+                  }),
+                  labelTextStyle: WidgetStateProperty.resolveWith((states) {
+                    final selected = states.contains(WidgetState.selected);
+                    return TextStyle(
+                      fontSize: 10.5,
+                      height: 1.1,
+                      fontFamily: 'AlibabaPuHuiTi',
+                      fontWeight:
+                          selected ? FontWeight.w700 : FontWeight.w500,
+                      color: selected
+                          ? Theme.of(context).colorScheme.primary
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
+                    );
+                  }),
+                ),
+                child: NavigationBar(
+                  key: _navBarKey,
+                  selectedIndex: _currentIndex,
+                  onDestinationSelected: (index) {
+                    setState(() {
+                      _currentIndex = index;
+                      if (index == 0) {
+                        title = '搜索';
+                      } else if (index == 1) {
+                        title = '收藏';
+                      } else if (index == 2) {
+                        title = '工具';
+                      } else if (index == 3) {
+                        title = '关于';
+                      }
+                    });
+                  },
+                  destinations: const [
+                    NavigationDestination(
+                      icon: Icon(Icons.home_outlined),
+                      selectedIcon: Icon(Icons.home_rounded),
+                      label: '主页',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.search_outlined),
+                      selectedIcon: Icon(Icons.search_rounded),
+                      label: '搜索',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.favorite_outline_rounded),
+                      selectedIcon: Icon(Icons.favorite_rounded),
+                      label: '收藏',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.handyman_outlined),
+                      selectedIcon: Icon(Icons.handyman_rounded),
+                      label: '工具',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.info_outline_rounded),
+                      selectedIcon: Icon(Icons.info_rounded),
+                      label: '关于',
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

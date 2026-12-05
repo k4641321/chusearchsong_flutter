@@ -225,7 +225,7 @@ class _RatingTrendPagesState extends State<RatingTrendPages> {
                   bytes: imageBytes,
                   type: FileType.custom,
                   allowedExtensions: [
-                    '${config['generatesettings']?['preferredformat'] ?? '.png'}',
+                    '${config['generatesettings']?['preferredformat'] ?? 'png'}',
                   ],
                 );
                 if (!context.mounted) return;
