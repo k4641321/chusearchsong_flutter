@@ -46,8 +46,13 @@ class _ToolItem {
 
 class _ToolSection {
   final String title;
+  final IconData icon;
   final List<_ToolItem> items;
-  const _ToolSection({required this.title, required this.items});
+  const _ToolSection({
+    required this.title,
+    required this.icon,
+    required this.items,
+  });
 }
 
 // ── 主窗口 ──
@@ -60,9 +65,21 @@ class ToolPage extends StatefulWidget {
 }
 
 class _ToolPageState extends State<ToolPage> {
+  final ScrollController _scrollController = ScrollController();
+  final TextEditingController _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    _searchController.dispose();
+    super.dispose();
+  }
+
   List<_ToolSection> get _sections => [
     _ToolSection(
       title: '信息',
+      icon: Icons.info_outline_rounded,
       items: [
         _ToolItem(
           title: '等级划分与判定',
@@ -163,6 +180,7 @@ class _ToolPageState extends State<ToolPage> {
     ),
     _ToolSection(
       title: '工具',
+      icon: Icons.handyman_outlined,
       items: [
         _ToolItem(
           title: '单曲Rating计算器',
@@ -243,6 +261,7 @@ class _ToolPageState extends State<ToolPage> {
     ),
     _ToolSection(
       title: '其他',
+      icon: Icons.widgets_outlined,
       items: [
         _ToolItem(
           title: '图片生成',
@@ -255,93 +274,346 @@ class _ToolPageState extends State<ToolPage> {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    final String query = _query.trim().toLowerCase();
+    final List<_ToolSection> sections = _sections
+        .map(
+          (section) => _ToolSection(
+            title: section.title,
+            icon: section.icon,
+            items: query.isEmpty
+                ? section.items
+                : section.items
+                      .where((item) => item.title.toLowerCase().contains(query))
+                      .toList(),
+          ),
+        )
+        .where((section) => section.items.isNotEmpty)
+        .toList();
+
     return Scaffold(
-      appBar: AppBar(title: Text('工具'), backgroundColor: Colors.transparent),
-      body: SingleChildScrollView(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: _buildSections(context),
+      appBar: AppBar(
+        title: const Text(
+          '工具',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+        ),
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        titleSpacing: 20,
+      ),
+      body: Scrollbar(
+        controller: _scrollController,
+        child: SingleChildScrollView(
+          controller: _scrollController,
+          padding: const EdgeInsets.only(bottom: 110),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildHeaderCard(cs),
+              if (sections.isEmpty)
+                _buildEmptyState(cs)
+              else
+                for (final section in sections) _buildSection(section, cs),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  List<Widget> _buildSections(BuildContext context) {
-    final widgets = <Widget>[];
-    for (final section in _sections) {
-      widgets.add(const Divider());
-      widgets.add(
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Text(
-            section.title,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+  Widget _buildHeaderCard(ColorScheme cs) {
+    final int totalTools = _sections.fold(
+      0,
+      (sum, section) => sum + section.items.length,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              cs.primaryContainer.withAlpha(165),
+              cs.surfaceContainerHigh.withAlpha(205),
+            ],
           ),
-        ),
-      );
-      widgets.addAll(_buildRows(section.items, context));
-    }
-    widgets.add(SizedBox(height: 80 + 25 + 5));
-    return widgets.skip(1).toList(); // 跳过第一个 Divider
-  }
-
-  List<Widget> _buildRows(List<_ToolItem> items, BuildContext context) {
-    final rows = <Widget>[];
-    for (int i = 0; i < items.length; i += 2) {
-      rows.add(
-        Row(
-          children: [
-            Expanded(child: _buildTile(items[i], context)),
-            if (i + 1 < items.length)
-              Expanded(child: _buildTile(items[i + 1], context)),
+          border: Border.all(
+            color: cs.outlineVariant.withAlpha(50),
+            width: 0.8,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withAlpha(20),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
           ],
         ),
-      );
-    }
-    return rows;
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: cs.primary.withAlpha(38),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(
+                      Icons.handyman_rounded,
+                      size: 22,
+                      color: cs.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'TOOLBOX',
+                          style: TextStyle(
+                            fontSize: 10,
+                            letterSpacing: 2,
+                            fontWeight: FontWeight.w700,
+                            color: cs.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '$totalTools 个实用工具',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            height: 1.2,
+                            fontWeight: FontWeight.w600,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _searchController,
+                textInputAction: TextInputAction.search,
+                onChanged: (value) => setState(() => _query = value),
+                style: const TextStyle(fontSize: 14),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: '搜索工具名称',
+                  hintStyle: TextStyle(
+                    fontSize: 14,
+                    color: cs.onSurfaceVariant,
+                  ),
+                  prefixIcon: Icon(
+                    Icons.search_rounded,
+                    size: 20,
+                    color: cs.onSurfaceVariant,
+                  ),
+                  prefixIconConstraints: const BoxConstraints(
+                    minWidth: 42,
+                    minHeight: 40,
+                  ),
+                  suffixIcon: _query.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: '清空',
+                          icon: Icon(
+                            Icons.close_rounded,
+                            size: 18,
+                            color: cs.onSurfaceVariant,
+                          ),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _query = '');
+                          },
+                        ),
+                  filled: true,
+                  fillColor: cs.surface.withAlpha(160),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: cs.primary.withAlpha(90),
+                      width: 1.2,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
-  Widget _buildTile(_ToolItem item, BuildContext context) {
-    return Card(
-      color: Theme.of(context).colorScheme.secondaryContainer.withAlpha(200),
-      child: TextButton.icon(
-        onPressed: item.onTap != null
-            ? () => item.onTap!(context)
-            : () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: item.pageBuilder),
-              ),
-        icon: Icon(item.icon, color: Theme.of(context).colorScheme.onSurface),
-        label: Text(
-          item.title,
-          style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+  Widget _buildSection(_ToolSection section, ColorScheme cs) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          color: cs.surfaceContainerHigh.withAlpha(150),
+          border: Border.all(
+            color: cs.outlineVariant.withAlpha(40),
+            width: 0.8,
+          ),
         ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(section.icon, size: 18, color: cs.primary),
+                const SizedBox(width: 8),
+                Text(
+                  section.title,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    height: 1.2,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 1.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: cs.primary.withAlpha(30),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '${section.items.length}',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      height: 1.2,
+                      fontWeight: FontWeight.w700,
+                      color: cs.primary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                const double spacing = 10;
+                final double itemWidth = (constraints.maxWidth - spacing) / 2;
+                return Wrap(
+                  spacing: spacing,
+                  runSpacing: spacing,
+                  children: [
+                    for (final item in section.items)
+                      SizedBox(width: itemWidth, child: _buildTile(item, cs)),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTile(_ToolItem item, ColorScheme cs) {
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(15),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          if (item.onTap != null) {
+            item.onTap!(context);
+          } else {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: item.pageBuilder),
+            );
+          }
+        },
+        child: Ink(
+          decoration: BoxDecoration(
+            color: cs.surface.withAlpha(120),
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(
+              color: cs.outlineVariant.withAlpha(40),
+              width: 0.8,
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: cs.primary.withAlpha(28),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(item.icon, size: 18, color: cs.primary),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    item.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.25,
+                      fontWeight: FontWeight.w600,
+                      color: cs.onSurface,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(ColorScheme cs) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 48, 12, 0),
+      child: Column(
+        children: [
+          Icon(
+            Icons.search_off_rounded,
+            size: 44,
+            color: cs.onSurfaceVariant.withAlpha(120),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            '没有找到相关工具',
+            style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
+          ),
+        ],
       ),
     );
   }
 }
-
-// Expanded(
-                  //   child: InkWell(
-                  //     child: Card(
-                  //       child: TextButton.icon(
-                  //         label: Text(
-                  //           'test',
-                  //           style: TextStyle(
-                  //             color: Theme.of(context).colorScheme.onSurface,
-                  //           ),
-                  //         ),
-                  //         onPressed: () => Navigator.push(
-                  //           context,
-                  //           MaterialPageRoute(
-                  //             builder: (context) => const Testpage(),
-                  //           ),
-                  //         ),
-                  //         icon: Icon(
-                  //           Icons.leaderboard_outlined,
-                  //           color: Theme.of(context).colorScheme.onSurface,
-                  //         ),
-                  //       ),
-                  //     ),
-                  //   ),
-                  // ),

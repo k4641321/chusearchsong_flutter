@@ -334,7 +334,7 @@ class _ChartViewPageState extends State<ChartViewPage> {
                   bytes: imageBytes,
                   type: FileType.custom,
                   allowedExtensions: [
-                    '${config['generatesettings']?['preferredformat'] ?? '.png'}',
+                    '${config['generatesettings']?['preferredformat'] ?? 'png'}',
                   ],
                 );
                 if (!context.mounted) return;
