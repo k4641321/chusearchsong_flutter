@@ -272,7 +272,7 @@ Future<Widget> generateother50Body({
   Widget b20 = SizedBox.shrink();
   Widget b20text = SizedBox.shrink();
   double b20rating = 0;
-  if (type == "历史版本50") {
+  if (type == "历史版本50" && historicalVersion >= 23000) {
     //b20绘制
 
     List<Widget> b20body = [];
@@ -390,7 +390,10 @@ Future<Widget> generateother50Body({
     playerdata: playerdata,
     rating: double.parse(
       ((b30Rating + b20rating) /
-              (resultScoreList.length + newVersionScoreList.length))
+              (resultScoreList.length +
+                  (historicalVersion >= 23000
+                      ? newVersionScoreList.length
+                      : 0)))
           .toStringAsFixed(2),
     ),
   );

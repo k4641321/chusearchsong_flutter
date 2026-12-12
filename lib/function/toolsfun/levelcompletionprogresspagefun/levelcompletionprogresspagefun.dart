@@ -359,11 +359,18 @@ Widget buildsongList({
                       ),
                     ),
                   );
-                  scoreWidget = Text(
-                    '${l['score']}',
-                    style: TextStyle(
-                      color: Colors.orange,
-                      shadows: [Shadow(color: Colors.black, blurRadius: 1)],
+                  scoreWidget = SizedBox(
+                    width: 75,
+                    child: Container(
+                      color: const Color.fromARGB(91, 0, 0, 0),
+                      child: Text(
+                        '${l['score']}',
+                        style: TextStyle(
+                          color: Colors.orange,
+                          shadows: [Shadow(color: Colors.black, blurRadius: 1)],
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                   );
                 }

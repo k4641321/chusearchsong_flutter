@@ -28,6 +28,8 @@ import '../toolspages/tools/generateb50page.dart';
 import '../toolspages/information/playerinfopage.dart';
 import '../toolspages/tools/levelcompletionprogresspage/levelcompletionprogresspage.dart';
 
+//此页面已经过AI美化过
+
 // ── 数据模型 ──
 
 class _ToolItem {

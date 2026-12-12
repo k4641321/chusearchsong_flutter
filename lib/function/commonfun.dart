@@ -530,7 +530,7 @@ Widget returnSongCard({
 
           child: Text(
             k['level_value'].toString(),
-            style: TextStyle(color: Colors.white),
+            style: TextStyle(color: Colors.white, fontSize: 10),
           ),
         ),
       ),
@@ -567,96 +567,101 @@ Widget returnSongCard({
       style: TextStyle(color: Colors.grey),
     );
   }
-  return InkWell(
-    // key: ValueKey(songItem['id']),
-    onTap: () async {
-      issearch
-          ? await interSongInfo(
-              songbasedata: songbasedata,
-              context: context,
-              songsData: songsData,
-            )
-          : null;
-      chartsharepagefun?.call(songbasedata['id']);
-      onReturn?.call();
-    },
-    child: Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
-      child: Padding(
-        padding: EdgeInsetsGeometry.all(10.0),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Padding(
-              padding: EdgeInsetsGeometry.only(right: 10),
-              child: kIsWeb
-                  ? Image.network(
-                      'https://assets2.lxns.net/chunithm/jacket/$originid.png',
-                      width: 105,
-                      height: 105,
-                      errorBuilder: (context, url, error) => Text('加载失败'),
-                    )
-                  : CachedNetworkImage(
-                      imageUrl:
-                          'https://assets2.lxns.net/chunithm/jacket/$originid.png',
-                      width: 105,
-                      height: 105,
-                      errorWidget: (context, url, error) => Text('加载失败'),
-                    ),
-            ),
-            Expanded(
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.start,
-
-                    children: [
-                      Text(
-                        '#${songbasedata['id']}',
-                        style: TextStyle(fontSize: 10, color: Colors.grey),
+  return ClipRRect(
+    borderRadius: BorderRadiusGeometry.all(Radius.circular(30)),
+    child: InkWell(
+      // key: ValueKey(songItem['id']),
+      onTap: () async {
+        issearch
+            ? await interSongInfo(
+                songbasedata: songbasedata,
+                context: context,
+                songsData: songsData,
+              )
+            : null;
+        chartsharepagefun?.call(songbasedata['id']);
+        onReturn?.call();
+      },
+      child: Card(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(0.0)),
+        child: Padding(
+          padding: EdgeInsetsGeometry.all(10.0),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Padding(
+                padding: EdgeInsetsGeometry.only(right: 10),
+                child: kIsWeb
+                    ? Image.network(
+                        'https://assets2.lxns.net/chunithm/jacket/$originid.png',
+                        width: 75,
+                        height: 75,
+                        errorBuilder: (context, url, error) => Text('加载失败'),
+                      )
+                    : CachedNetworkImage(
+                        imageUrl:
+                            'https://assets2.lxns.net/chunithm/jacket/$originid.png',
+                        width: 75,
+                        height: 75,
+                        errorWidget: (context, url, error) => Text('加载失败'),
                       ),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${songbasedata['title']}',
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
+              ),
+              Expanded(
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.start,
+
+                      children: [
+                        Text(
+                          '#${songbasedata['id']}',
+                          style: TextStyle(fontSize: 8, color: Colors.grey),
+                        ),
+                      ],
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${songbasedata['title']}',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${songbasedata['artist']}',
-                          overflow: TextOverflow.ellipsis,
+                      ],
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${songbasedata['artist']}',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${songbasedata['genre']} - $versionname',
-                          overflow: TextOverflow.ellipsis,
+                      ],
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${songbasedata['genre']} - $versionname',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  Wrap(children: songInfoDiffs),
-                  searchinfoWidget,
-                ],
+                      ],
+                    ),
+                    Wrap(children: songInfoDiffs),
+                    searchinfoWidget,
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),
