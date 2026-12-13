@@ -488,6 +488,35 @@ Future<List<Widget>> returnDiffTabBarView({
           ],
         ),
       );
+      result2.insert(
+        0,
+        Row(
+          children: [
+            Expanded(
+              child: TextButton(
+                onPressed: () {
+                  final levelValue = song2['level_value'];
+                  showDialog(
+                    context: context,
+                    builder: (dialogContext) => HistoricalConstDialog(
+                      songid: songbasedata['id'],
+                      diffindex: song2['difficulty'],
+                      currentLevel: '${song2['level'] ?? ''}',
+                      currentValue: levelValue is num ? levelValue : null,
+                    ),
+                  );
+                },
+                child: Text(
+                  '查看历史定数',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
       result.add(Column(children: result2));
     }
   } catch (e, strack) {
@@ -840,6 +869,7 @@ Future<Widget> returnChartInfoAndSocre({
     context: context,
   );
   Widget result = DefaultTabController(
+    initialIndex: songbasedata['difficulties'].length >= 3 ? 3 : 0,
     length: songbasedata['difficulties'].length,
     child: Column(
       mainAxisSize: MainAxisSize.min,
@@ -889,6 +919,259 @@ Widget autoMarqueeText(String text) {
       );
     },
   );
+}
+
+/// 展示同一难度谱面在各个历史版本中的定数变化。
+class HistoricalConstDialog extends StatefulWidget {
+  final int songid;
+  final int diffindex;
+  final String currentLevel;
+  final num? currentValue;
+
+  const HistoricalConstDialog({
+    super.key,
+    required this.songid,
+    required this.diffindex,
+    required this.currentLevel,
+    this.currentValue,
+  });
+
+  @override
+  State<HistoricalConstDialog> createState() => _HistoricalConstDialogState();
+}
+
+class _HistoricalConstDialogState extends State<HistoricalConstDialog> {
+  final Map<String, Map<String, dynamic>?> _versionData = {};
+  final Set<String> _failedVersions = {};
+  List<String> _versionNames = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final versions = SongDataStore.instance.historicalVersion;
+    _versionNames = versions.keys.cast<String>().toList();
+    final results = await Future.wait(
+      _versionNames.map((name) => _fetchVersion(name, versions[name] as int)),
+    );
+    if (!mounted) return;
+    setState(() {
+      for (var i = 0; i < _versionNames.length; i++) {
+        _versionData[_versionNames[i]] = results[i];
+      }
+      _loading = false;
+    });
+  }
+
+  /// 返回该版本的谱面数据；未收录时返回 null，请求失败时记入 [_failedVersions]。
+  Future<Map<String, dynamic>?> _fetchVersion(String name, int version) async {
+    try {
+      final info = await requestSongInfo(id: widget.songid, version: version);
+      final diffs = info['difficulties'];
+      if (diffs is! List) return null;
+      for (final diff in diffs) {
+        if (diff is Map && diff['difficulty'] == widget.diffindex) {
+          return Map<String, dynamic>.from(diff);
+        }
+      }
+      return null;
+    } catch (e) {
+      _failedVersions.add(name);
+      return null;
+    }
+  }
+
+  String _formatConst(num? value) {
+    if (value == null) return '--';
+    if (value == value.roundToDouble()) return value.toInt().toString();
+    return value.toStringAsFixed(1);
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: cs.primary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.show_chart, size: 16, color: cs.primary),
+          const SizedBox(width: 6),
+          Text(
+            '当前定数',
+            style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+          ),
+          const Spacer(),
+          Text(
+            '${widget.currentLevel}  (${_formatConst(widget.currentValue)})',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: cs.primary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVersionRow(BuildContext context, String name, bool isLatest) {
+    final cs = Theme.of(context).colorScheme;
+    final data = _versionData[name];
+    final value = data?['level_value'];
+    final level = data?['level']?.toString();
+    final num? numValue = value is num ? value : null;
+
+    String? delta;
+    Color deltaColor = cs.onSurfaceVariant;
+    if (numValue != null && widget.currentValue != null) {
+      final diff = numValue - widget.currentValue!;
+      if (diff > 0) {
+        delta = '↑${_formatConst(diff.abs())}';
+        deltaColor = Colors.green;
+      } else if (diff < 0) {
+        delta = '↓${_formatConst(diff.abs())}';
+        deltaColor = Colors.red;
+      } else {
+        delta = '持平';
+      }
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        name,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: cs.onSurface,
+                        ),
+                      ),
+                    ),
+                    if (isLatest) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: cs.primary.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          '最新',
+                          style: TextStyle(fontSize: 9, color: cs.primary),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                if (_failedVersions.contains(name))
+                  Text('获取失败', style: TextStyle(fontSize: 11, color: cs.error))
+                else if (numValue == null)
+                  Text(
+                    '该版本未收录此谱面',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: cs.onSurfaceVariant.withValues(alpha: 0.7),
+                    ),
+                  )
+                else if (level != null && level != _formatConst(numValue))
+                  Text(
+                    'Lv.$level',
+                    style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                  ),
+              ],
+            ),
+          ),
+          if (delta != null) ...[
+            Text(
+              delta,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: deltaColor,
+              ),
+            ),
+            const SizedBox(width: 10),
+          ],
+          Text(
+            _formatConst(numValue),
+            style: TextStyle(
+              fontSize: numValue == null ? 14 : 18,
+              fontWeight: FontWeight.w800,
+              color: numValue == null
+                  ? cs.onSurfaceVariant.withValues(alpha: 0.5)
+                  : cs.onSurface,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final latestVersionName = _versionNames.isEmpty ? null : _versionNames.last;
+    return AlertDialog(
+      title: Row(
+        children: [
+          Icon(Icons.history, size: 20, color: cs.primary),
+          const SizedBox(width: 8),
+          const Text('历史定数', style: TextStyle(fontSize: 17)),
+        ],
+      ),
+      content: SizedBox(
+        width: 320,
+        child: _loading
+            ? const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            : SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildHeader(context),
+                    const SizedBox(height: 8),
+                    for (var i = _versionNames.length - 1; i >= 0; i--)
+                      _buildVersionRow(
+                        context,
+                        _versionNames[i],
+                        _versionNames[i] == latestVersionName,
+                      ),
+                  ],
+                ),
+              ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('关闭'),
+        ),
+      ],
+    );
+  }
 }
 
 // Widget returnappropriateimagewidget({

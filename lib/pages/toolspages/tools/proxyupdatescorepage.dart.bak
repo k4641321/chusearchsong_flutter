@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'lxnssyncwebview.dart';
-import '../../../function/toolsfun/updatescorepagefun.dart';
+import '../../../function/toolsfun/updatescorepagefun.dart.bak';
 import 'package:flutter_singbox_client/flutter_singbox_client.dart';
 
 class Proxyupdatescorepage extends StatefulWidget {

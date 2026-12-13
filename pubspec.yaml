@@ -46,7 +46,6 @@ dependencies:
   intl: ^0.20.2
   fl_chart: ^1.2.0
   webview_flutter: ^4.13.1
-  flutter_singbox_client: 1.0.1
   file_picker: ^11.0.2
   share_plus: ^12.0.2
   cached_network_image:  ^3.4.1
@@ -63,6 +62,8 @@ dependencies:
   flutter_local_db: ^3.0.6
   image: ^4.12.0
   logger_rs: ^2.1.1
+  wahlap_proxy:
+    path: plugins/wahlap_proxy
 
 
 dev_dependencies:

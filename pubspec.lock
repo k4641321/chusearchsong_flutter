@@ -382,14 +382,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.0.35"
-  flutter_singbox_client:
-    dependency: "direct main"
-    description:
-      name: flutter_singbox_client
-      sha256: "0066ba484757b7e2fbb77f5373d3d459817b5bd3e32acd6a77b8215caa9c6f34"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.0.1"
   flutter_test:
     dependency: "direct dev"
     description: flutter
@@ -1077,6 +1069,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "15.2.0"
+  wahlap_proxy:
+    dependency: "direct main"
+    description:
+      path: "plugins/wahlap_proxy"
+      relative: true
+    source: path
+    version: "0.2.0"
   web:
     dependency: transitive
     description:
