@@ -47,19 +47,18 @@ class WahlapClient {
 
   /// 抓取中二节奏成绩页面。返回 { 难度名: HTML }。
   ///
-  /// [difficulties] 0..8 = basic, advanced, expert, master, ultima, worldsEnd,
-  /// recent, home, playerData。
+  /// [difficulties] 0..13 = basic, advanced, expert, master, ultima, worldsEnd,
+  /// recent, home, playerData, collection, nameplate, mapIcon, trophy, playlog。
   Future<Map<String, String>> fetchChunithmScores(
     String authUrl, {
     List<int>? difficulties,
   }) async {
+    _validateAuthUrl(authUrl, 'chunithm');
     final result = <String, String>{};
     final diffs = difficulties ?? const [0, 1, 2, 3, 4, 5, 6, 7, 8];
     authUrl = authUrl.replaceFirst('http://', 'https://');
     final first = await _getFollowing(authUrl);
-    if (first.body.contains('错误')) {
-      throw IOException('获取中二节奏成绩失败: 登录公众号失败');
-    }
+    _assertNotErrorPage(first.body, 'chunithm 授权链接');
     final token = _cookieValue('_t');
     for (final d in diffs) {
       final (sendUrl, pageUrl, name) = _chuniUrls(d);
@@ -70,32 +69,35 @@ class WahlapClient {
         );
       }
       final page = await _getFollowing('https://chunithm.wahlap.com/mobile/$pageUrl');
+      _assertNotErrorPage(page.body, name);
       result[name] = page.body;
     }
     return result;
   }
 
-  /// 抓取舞萌成绩页面。返回 { 难度名: HTML }。
+  /// 抓取舞萌页面。返回 { 页面名: HTML }。
   ///
-  /// [difficulties] 0..4 = Basic, Advanced, Expert, Master, Re:Master。
+  /// [difficulties] 0..10 = Basic, Advanced, Expert, Master, Re:Master, utage,
+  /// friendCode, collection, nameplate, frame, record。
+  ///
+  /// 最佳成绩 0..4 使用 musicSort 筛选页
+  /// （search=V&sort=1&playCheck=on，保持筛选条件不变以保证曲目解析准确），
+  /// 宴会场 5 使用 musicGenre 的 diff=10。
   Future<Map<String, String>> fetchMaimaiScores(
     String authUrl, {
     List<int>? difficulties,
   }) async {
+    _validateAuthUrl(authUrl, 'maimai');
     final result = <String, String>{};
-    final diffs = difficulties ?? const [0, 1, 2, 3, 4];
+    final diffs = difficulties ?? const [0, 1, 2, 3, 4, 5, 6];
     authUrl = authUrl.replaceFirst('http://', 'https://');
     await _getFollowing(authUrl);
     final home = await _getFollowing('https://maimai.wahlap.com/maimai-mobile/home/');
-    if (home.body.contains('错误')) {
-      throw IOException('获取舞萌成绩失败: 登录失败');
-    }
+    _assertNotErrorPage(home.body, 'maimai home');
     for (final d in diffs) {
-      final name = _maimaiDiffName(d);
-      final page = await _getFollowing(
-        'https://maimai.wahlap.com/maimai-mobile/record/musicGenre/search/'
-        '?genre=99&diff=$name',
-      );
+      final (path, name) = _maimaiUrls(d);
+      final page = await _getFollowing('https://maimai.wahlap.com/maimai-mobile/$path');
+      _assertNotErrorPage(page.body, name);
       result[name] = page.body;
     }
     return result;
@@ -114,16 +116,70 @@ class WahlapClient {
       6: (null, 'home/playerData/ratingDetailRecent/', 'recent'),
       7: (null, 'home/', 'home'),
       8: (null, 'home/playerData', 'playerData'),
+      9: (null, 'collection', 'collection'),
+      10: (null, 'collection/nameplate', 'nameplate'),
+      11: (null, 'collection/mapIcon', 'mapIcon'),
+      12: (null, 'collection/trophy/setMain', 'trophy'),
+      13: (null, 'record/playlog', 'playlog'),
     };
     return table[diff]!;
   }
 
-  static String _maimaiDiffName(int diff) {
-    const names = ['Basic', 'Advanced', 'Expert', 'Master', 'Re:Master'];
-    return names[diff];
+  /// maimai 页面表：索引 -> (相对 maimai-mobile/ 的路径, 结果名)。
+  ///
+  /// 最佳成绩（musicSort 筛选条件必须保持不变，否则曲目解析不准确）。
+  static (String, String) _maimaiUrls(int diff) {
+    const base = 'record/musicSort/search/?search=V&sort=1&playCheck=on&diff=';
+    const table = <int, (String, String)>{
+      0: ('$base' 'Basic', 'Basic'),
+      1: ('$base' 'Advanced', 'Advanced'),
+      2: ('$base' 'Expert', 'Expert'),
+      3: ('$base' 'Master', 'Master'),
+      4: ('$base' 'Re:Master', 'Re:Master'),
+      5: ('record/musicGenre/search/?genre=99&diff=10', 'utage'),
+      6: ('friend/userFriendCode/', 'friendCode'),
+      7: ('collection/', 'collection'),
+      8: ('collection/nameplate/', 'nameplate'),
+      9: ('collection/frame/', 'frame'),
+      10: ('record/', 'record'),
+    };
+    return table[diff]!;
   }
 
   // ---- HTTP 内部实现 ----
+
+  /// 授权链接与抓取的游戏不匹配时立即报错（舞萌链接抓中二成绩只会得到
+  /// 「错误码 200002 连接时间已过期」错误页，提前失败更明确）。
+  void _validateAuthUrl(String authUrl, String expected) {
+    final uri = Uri.tryParse(authUrl);
+    final path = uri?.path ?? authUrl;
+    // 回调路径形如 /wc_auth/oauth/callback/chunithm 或 /wc_auth/oauth/callback/maimai-dx
+    final m = RegExp(r'/wc_auth/oauth/callback/([a-z0-9-]+)', caseSensitive: false)
+        .firstMatch(path);
+    if (m == null) return; // 非标准链接（如手动构造），交由后续错误页检测兜底
+    final actual = m.group(1)!.toLowerCase();
+    final ok = expected == 'maimai' ? actual.contains('maimai') : actual.contains(expected);
+    if (!ok) {
+      final label = expected == 'maimai' ? 'maimai(舞萌)' : 'chunithm(中二)';
+      final method = expected == 'maimai' ? 'fetchMaimaiScores' : 'fetchChunithmScores';
+      throw IOException(
+        '授权链接与抓取目标不匹配: 该 authUrl 是 $actual 的授权链接, 但 $method 需要 $label 的授权链接。'
+        ' 请重新获取对应游戏的 hook 链接并完成授权',
+      );
+    }
+  }
+
+  /// wahlap 错误页检测：形如「错误码: 200002 连接时间已过期」。
+  /// 正常成绩/收藏页面不含这些标记（已对 7 个已存样本验证）。
+  void _assertNotErrorPage(String body, String pageName) {
+    final m = RegExp('错误码[:：]\\s*([0-9]+)').firstMatch(body);
+    if (m != null) {
+      throw IOException(
+        '获取 $pageName 页面失败: wahlap 返回错误码 ${m.group(1)}（会话已失效或授权链接与游戏不匹配）。'
+        ' 请重新走一次授权流程(getHookUrl 后在微信打开)',
+      );
+    }
+  }
 
   Future<String> _followRedirects(String url) async {
     var current = url;

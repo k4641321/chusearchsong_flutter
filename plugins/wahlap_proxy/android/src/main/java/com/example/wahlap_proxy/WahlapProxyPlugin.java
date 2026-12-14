@@ -233,6 +233,9 @@ public class WahlapProxyPlugin implements FlutterPlugin, ActivityAware, MethodCa
                         return new WahlapClient().fetchChunithmScores(authUrl, toIntArray(diffs));
                     } catch (Exception e) {
                         throw new RuntimeException(e);
+                    } finally {
+                        // 查分结束（无论成败）解锁 hooking，允许下一次授权。
+                        HookManager.clearHooking();
                     }
                 });
                 break;
@@ -245,6 +248,8 @@ public class WahlapProxyPlugin implements FlutterPlugin, ActivityAware, MethodCa
                         return new WahlapClient().fetchMaimaiScores(authUrl, toIntArray(diffs));
                     } catch (Exception e) {
                         throw new RuntimeException(e);
+                    } finally {
+                        HookManager.clearHooking();
                     }
                 });
                 break;

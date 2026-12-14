@@ -92,15 +92,14 @@ public class WahlapClient {
         return cookies;
     }
 
-    /** 中二：index 0..8 = basic,advanced,expert,master,ultima,worldsEnd,recent,home,playerData */
+    /** 中二：index 0..13 = basic,advanced,expert,master,ultima,worldsEnd,recent,home,playerData,collection,nameplate,mapIcon,trophy,playlog */
     public Map<String, String> fetchChunithmScores(String authUrl, int[] difficulties) throws IOException {
+        validateAuthUrl(authUrl, "chunithm");
         authUrl = authUrl.replace("http://", "https://");
         debug("fetchChunithmScores: " + authUrl);
         ResponseData resp = fetchPage(authUrl);
         debug("auth page code body=" + (resp.body == null ? "null" : String.valueOf(resp.body.length())));
-        if (resp.body != null && resp.body.contains("错误")) {
-            throw new IOException("获取中二节奏成绩失败: 登录公众号失败");
-        }
+        assertNotErrorPage(resp.body, "chunithm 授权链接");
         String token = getCookieValue("_t");
         debug("_t token=" + token);
         Map<String, String> result = new HashMap<>();
@@ -114,26 +113,31 @@ public class WahlapClient {
             }
             ResponseData page = fetchPage("https://chunithm.wahlap.com/mobile/" + urls[1]);
             debug("GET " + urls[1] + " -> bodyLen=" + (page.body == null ? "null" : String.valueOf(page.body.length())));
+            assertNotErrorPage(page.body, chuniDiffName(diff));
             result.put(chuniDiffName(diff), page.body);
         }
         return result;
     }
 
-    /** 舞萌：index 0..4 = Basic,Advanced,Expert,Master,Re:Master */
+    /**
+     * 舞萌：index 0..10 = Basic,Advanced,Expert,Master,Re:Master,utage,
+     * friendCode,collection,nameplate,frame,record。
+     * 最佳成绩（0..4）使用 musicSort 筛选页，筛选条件必须保持不变以保证曲目解析准确。
+     */
     public Map<String, String> fetchMaimaiScores(String authUrl, int[] difficulties) throws IOException {
+        validateAuthUrl(authUrl, "maimai");
         authUrl = authUrl.replace("http://", "https://");
         debug("fetchMaimaiScores: " + authUrl);
         fetchPage(authUrl);
         ResponseData home = fetchPage("https://maimai.wahlap.com/maimai-mobile/home/");
         debug("home bodyLen=" + (home.body == null ? "null" : String.valueOf(home.body.length())));
-        if (home.body != null && home.body.contains("错误")) {
-            throw new IOException("获取舞萌成绩失败: 登录失败");
-        }
+        assertNotErrorPage(home.body, "maimai home");
         Map<String, String> result = new HashMap<>();
         for (int diff : difficulties) {
-            ResponseData page = fetchPage(
-                    "https://maimai.wahlap.com/maimai-mobile/record/musicGenre/search/?genre=99&diff=" + maimaiDiffName(diff));
-            result.put(maimaiDiffName(diff), page.body);
+            String[] urls = maimaiUrls(diff);
+            ResponseData page = fetchPage("https://maimai.wahlap.com/maimai-mobile/" + urls[1]);
+            assertNotErrorPage(page.body, urls[0]);
+            result.put(urls[0], page.body);
         }
         return result;
     }
@@ -147,6 +151,33 @@ public class WahlapClient {
         return null;
     }
 
+    /** 授权链接与抓取的游戏不匹配时立即报错（舞萌链接抓中二成绩只会得到错误码 200002 错误页）。 */
+    private static void validateAuthUrl(String authUrl, String expected) throws IOException {
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("/wc_auth/oauth/callback/([a-z0-9-]+)", java.util.regex.Pattern.CASE_INSENSITIVE)
+                .matcher(authUrl);
+        if (!m.find()) return; // 非标准链接，交由后续错误页检测兜底
+        String actual = m.group(1).toLowerCase();
+        boolean ok = "maimai".equals(expected) ? actual.contains("maimai") : actual.contains(expected);
+        if (!ok) {
+            String label = "maimai".equals(expected) ? "maimai(舞萌)" : "chunithm(中二)";
+            throw new IOException("授权链接与抓取目标不匹配: 该 authUrl 是 " + actual
+                    + " 的授权链接, 抓取 " + expected + " 需要使用 " + label + " 的授权链接, 请重新获取对应游戏的 hook 链接并完成授权");
+        }
+    }
+
+    /** wahlap 错误页检测：形如「错误码: 200002 连接时间已过期」。正常页面不含该标记。 */
+    private static void assertNotErrorPage(String body, String pageName) throws IOException {
+        if (body == null) return;
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("错误码[:：]\\s*([0-9]+)")
+                .matcher(body);
+        if (m.find()) {
+            throw new IOException("获取 " + pageName + " 页面失败: wahlap 返回错误码 " + m.group(1)
+                    + "（会话已失效或授权链接与游戏不匹配）, 请重新走一次授权流程");
+        }
+    }
+
     static String[] chuniUrls(int diff) {
         switch (diff) {
             case 0: return new String[]{"record/musicGenre/sendBasic", "record/musicGenre/basic"};
@@ -158,6 +189,11 @@ public class WahlapClient {
             case 6: return new String[]{null, "home/playerData/ratingDetailRecent/"};
             case 7: return new String[]{null, "home/"};
             case 8: return new String[]{null, "home/playerData"};
+            case 9: return new String[]{null, "collection"};
+            case 10: return new String[]{null, "collection/nameplate"};
+            case 11: return new String[]{null, "collection/mapIcon"};
+            case 12: return new String[]{null, "collection/trophy/setMain"};
+            case 13: return new String[]{null, "record/playlog"};
         }
         throw new IllegalArgumentException("chunithm difficulty index: " + diff);
     }
@@ -173,17 +209,33 @@ public class WahlapClient {
             case 6: return "recent";
             case 7: return "home";
             case 8: return "playerData";
+            case 9: return "collection";
+            case 10: return "nameplate";
+            case 11: return "mapIcon";
+            case 12: return "trophy";
+            case 13: return "playlog";
         }
         throw new IllegalArgumentException("chunithm difficulty index: " + diff);
     }
 
-    static String maimaiDiffName(int diff) {
+    /**
+     * maimai 页面表：返回 {结果名, 相对 maimai-mobile/ 的路径}。
+     * 最佳成绩（musicSort）筛选条件必须保持不变，否则可能导致曲目解析不准确。
+     */
+    static String[] maimaiUrls(int diff) {
+        final String base = "record/musicSort/search/?search=V&sort=1&playCheck=on&diff=";
         switch (diff) {
-            case 0: return "Basic";
-            case 1: return "Advanced";
-            case 2: return "Expert";
-            case 3: return "Master";
-            case 4: return "Re:Master";
+            case 0: return new String[]{"Basic", base + "Basic"};
+            case 1: return new String[]{"Advanced", base + "Advanced"};
+            case 2: return new String[]{"Expert", base + "Expert"};
+            case 3: return new String[]{"Master", base + "Master"};
+            case 4: return new String[]{"Re:Master", base + "Re:Master"};
+            case 5: return new String[]{"utage", "record/musicGenre/search/?genre=99&diff=10"};
+            case 6: return new String[]{"friendCode", "friend/userFriendCode/"};
+            case 7: return new String[]{"collection", "collection/"};
+            case 8: return new String[]{"nameplate", "collection/nameplate/"};
+            case 9: return new String[]{"frame", "collection/frame/"};
+            case 10: return new String[]{"record", "record/"};
         }
         throw new IllegalArgumentException("maimai difficulty index: " + diff);
     }

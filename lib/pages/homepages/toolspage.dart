@@ -1,5 +1,6 @@
 import 'package:chusearchsong_flutter/function/writeandreadfun.dart';
 import 'package:chusearchsong_flutter/pages/toolspages/information/brandprogresspage/brandprogresspage.dart';
+import 'package:chusearchsong_flutter/pages/toolspages/information/chunithmnewspage.dart';
 import 'package:chusearchsong_flutter/pages/toolspages/information/linkedversepage/linkedversepage.dart';
 import 'package:chusearchsong_flutter/pages/toolspages/other/generateimages/generateimagesindexpage.dart';
 import 'package:chusearchsong_flutter/pages/toolspages/tools/chuqinturntablepage.dart';
@@ -177,6 +178,11 @@ class _ToolPageState extends State<ToolPage> {
           title: '牌子进度',
           icon: Icons.emoji_events_outlined,
           pageBuilder: (_) => const Brandprogresspage(),
+        ),
+        _ToolItem(
+          title: '更新日志',
+          icon: Icons.emoji_events_outlined,
+          pageBuilder: (_) => const Chunithmnewspage(),
         ),
       ],
     ),

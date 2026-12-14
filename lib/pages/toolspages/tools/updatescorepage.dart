@@ -1,7 +1,8 @@
+import 'dart:async';
 import 'dart:developer';
 import 'dart:io';
-import 'package:chusearchsong_flutter/function/commonfun.dart';
 import 'package:flutter/services.dart';
+import 'package:html/parser.dart';
 import 'package:wahlap_proxy/wahlap_proxy.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -17,6 +18,7 @@ class _UpdatescorepageState extends State<Updatescorepage> {
   bool onProxy = false;
   String authUrl = '';
   Map<String, dynamic> scores = {};
+  StreamSubscription? _sub;
 
   Future<void> init() async {
     // wahlapClient = WahlapClient();
@@ -25,7 +27,7 @@ class _UpdatescorepageState extends State<Updatescorepage> {
   @override
   void initState() {
     super.initState();
-    WahlapProxy.events.listen((event) {
+    _sub = WahlapProxy.events.listen((event) {
       switch (event['type']) {
         case 'authUrl': // 捕获到带 token 的授权链接
           authUrl = event['data'] as String;
@@ -36,6 +38,12 @@ class _UpdatescorepageState extends State<Updatescorepage> {
           break;
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
   }
 
   @override
@@ -55,9 +63,13 @@ class _UpdatescorepageState extends State<Updatescorepage> {
                 setState(() {
                   onProxy = value;
                 });
-                final granted = await WahlapProxy.prepareProxy();
-                if (granted) {
-                  await WahlapProxy.startProxy();
+                if (value) {
+                  final granted = await WahlapProxy.prepareProxy();
+                  if (granted) {
+                    await WahlapProxy.startProxy();
+                  }
+                } else {
+                  await WahlapProxy.stopProxy();
                 }
               },
               isFirst: true,
@@ -75,7 +87,7 @@ class _UpdatescorepageState extends State<Updatescorepage> {
                       try {
                         Clipboard.setData(
                           ClipboardData(
-                            text: await WahlapProxy.getHookUrl('maimai'),
+                            text: await WahlapProxy.getHookUrl('chunithm'),
                           ),
                         );
                         if (!context.mounted) return;
@@ -116,8 +128,42 @@ class _UpdatescorepageState extends State<Updatescorepage> {
             Text("第四步，上传到落雪", style: TextStyle(fontSize: 20)),
             TextButton(
               onPressed: () async {
-                scores = await WahlapProxy.fetchChunithmScores(authUrl);
-                log('$scores');
+                try {
+                  log('开始抓取');
+                  // scores = await WahlapProxy.fetchChunithmScores(authUrl);
+                  // for (var i in scores['basic']){
+
+                  // }
+                  final document = parse(scores['advanced']);
+                  final musics = document.querySelectorAll('.musiclist_box');
+                  for (final m in musics) {
+                    final name = m.querySelector('.music_title')?.text.trim();
+                    final idx = m
+                        .querySelector('input[name="idx"]')
+                        ?.attributes['value'];
+                    final diff = m
+                        .querySelector('input[name="diff"]')
+                        ?.attributes['value'];
+                    final score = m
+                        .querySelector('.play_musicdata_highscore')
+                        ?.text;
+                    if (name == "I Wanna") {
+                      final rankhtml = m.querySelector(".play_musicdata_icon");
+                      if (rankhtml != null &&
+                          rankhtml.querySelector('img')?.attributes['src'] ==
+                              "https://chunithm.wahlap.com/mobile/images/icon_clear.png") {
+                        print('rank');
+                      }
+                      print('$name | idx=$idx | diff=$diff | score=$score');
+                    }
+                  }
+                  // log('$scores');
+                  // File(
+                  //   "D:/vscode/chusearchsong_flutter/scores.html",
+                  // ).writeAsString(scores.toString());
+                } catch (e) {
+                  log('$e');
+                }
               },
               child: Text('点我上传到落雪'),
             ),

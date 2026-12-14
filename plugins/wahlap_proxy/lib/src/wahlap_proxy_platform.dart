@@ -24,6 +24,11 @@ abstract class WahlapProxyPlatform extends PlatformInterface {
 
   // ---- API ----
 
+  Future<bool> recoverProxy() {
+    // 默认无残留可恢复（Android 原生 VPN 由系统负责回收）。
+    return Future.value(false);
+  }
+
   Future<bool> prepareProxy() {
     throw UnsupportedError('当前平台不支持');
   }

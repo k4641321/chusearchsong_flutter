@@ -58,7 +58,7 @@ class ImplementNative extends WahlapProxyPlatform {
       'fetchChunithmScores',
       {
         'authUrl': authUrl,
-        'difficulties': difficulties ?? const [0, 1, 2, 3, 4, 5, 6],
+        'difficulties': difficulties ?? const [0, 1, 2, 3, 4, 5, 6, 7, 8],
       },
     );
     return (res ?? const {}).map((k, v) => MapEntry(k.toString(), v.toString()));
@@ -73,7 +73,7 @@ class ImplementNative extends WahlapProxyPlatform {
       'fetchMaimaiScores',
       {
         'authUrl': authUrl,
-        'difficulties': difficulties ?? const [0, 1, 2, 3, 4],
+        'difficulties': difficulties ?? const [0, 1, 2, 3, 4, 5, 6],
       },
     );
     return (res ?? const {}).map((k, v) => MapEntry(k.toString(), v.toString()));

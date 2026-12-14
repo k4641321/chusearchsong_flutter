@@ -19,6 +19,23 @@ class HookServer {
   /// 正在 hook 的游戏类型（"maimai" / "chunithm"），null 表示空闲。
   String? hooking;
 
+  /// hooking 置位时间；超过 [hookTimeout] 自动视为空闲，避免用户放弃登录后
+  /// 后续打开 hook 链接永远只看到「查分进程已开始」。
+  DateTime? _hookingSince;
+
+  /// hooking 状态最长保持时间（用户放弃登录后自动解锁）。
+  static const hookTimeout = Duration(minutes: 10);
+
+  /// 手动清除 hooking 状态（授权已被捕获或成绩抓取完成后调用，
+  /// 让用户可以立即发起下一次授权而不是永远看到「查分进程已开始」）。
+  void clearHooking() {
+    if (hooking != null) {
+      _log('hook 状态已清除（可重新发起授权）');
+    }
+    hooking = null;
+    _hookingSince = null;
+  }
+
   final void Function(String log)? onLog;
 
   HttpServer? _hookHttp;
@@ -26,6 +43,18 @@ class HookServer {
   bool _running = false;
 
   bool get isRunning => _running;
+
+  /// 是否处于 hooking 状态（超时自动失效）。
+  bool get _isHooking {
+    final since = _hookingSince;
+    if (hooking == null || since == null) return false;
+    if (DateTime.now().difference(since) > hookTimeout) {
+      // 超时自动解锁：用户大概率放弃了这次登录。
+      clearHooking();
+      return false;
+    }
+    return true;
+  }
 
   static const String alreadyHookingBody =
       '<html><body><h1>查分进程已开始，请耐心等待</h1></body></html>';
@@ -64,7 +93,7 @@ class HookServer {
         case '/auth/maimai':
         case '/auth/chunithm':
           final type = path == '/auth/maimai' ? 'maimai' : 'chunithm';
-          if (hooking != null) {
+          if (_isHooking) {
             _respond(request, HttpStatus.accepted, alreadyHookingBody);
           } else {
             final client = WahlapClient();
@@ -73,6 +102,7 @@ class HookServer {
             );
             // 成功拿到授权链接后才置位，失败可重试（此前先置位导致 500 后卡死）。
             hooking = type;
+            _hookingSince = DateTime.now();
             _respondRedirect(request, authUrl);
           }
         case '/0':

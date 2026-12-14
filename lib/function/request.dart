@@ -6,6 +6,17 @@ import 'package:http/http.dart';
 import 'dart:convert';
 
 //曲绘请求
+Future<Uint8List> postScoreToLxns(int id) async {
+  final uri = Uri.parse('https://assets2.lxns.net/chunithm/jacket/$id.png');
+  final response = await get(uri);
+  if (response.statusCode != 200) {
+    throw Exception('请求失败，状态码：${response.statusCode}');
+  }
+
+  return response.bodyBytes;
+}
+
+//曲绘请求
 Future<Uint8List> requestSongJacket(int id) async {
   final uri = Uri.parse('https://assets2.lxns.net/chunithm/jacket/$id.png');
   final response = await get(uri);

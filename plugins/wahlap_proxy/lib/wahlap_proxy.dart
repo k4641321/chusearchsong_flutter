@@ -11,6 +11,7 @@ export 'src/wahlap_client.dart' show WahlapClient;
 /// MaiproberPlus 的代理（劫持）+ 抓取结果获取的 Flutter 插件（全平台，web 除外）。
 ///
 /// 流程：
+/// 1. [recoverProxy] 可选：恢复上次异常退出残留的系统代理（内部自动调用）
 /// 1. [prepareProxy] 请求权限（Android 首次弹 VPN 授权对话框；桌面/iOS 恒为 true）
 /// 2. [startProxy] 启动劫持：
 ///    - Android：本地 VPN（完整移植 MaiproberPlus）
@@ -22,16 +23,30 @@ export 'src/wahlap_client.dart' show WahlapClient;
 class WahlapProxy {
   WahlapProxy._();
 
-  /// 中二节奏 (chunithm) 难度索引
-  static const chuniDifficulties = <int>[0, 1, 2, 3, 4, 5, 6, 7, 8];
+  /// 中二节奏 (chunithm) 抓取页面索引
+  ///
+  /// 0..13 = basic, advanced, expert, master, ultima, worldsEnd, recent,
+  /// home, playerData, collection(角色), nameplate(名牌版), mapIcon(地图头像),
+  /// trophy(主称号，仅图片称号可用), playlog(最近游玩记录)
+  static const chuniDifficulties = <int>[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
 
-  /// 舞萌 (maimai) 难度索引
-  static const maimaiDifficulties = <int>[0, 1, 2, 3, 4];
+  /// 舞萌 (maimai) 抓取页面索引
+  ///
+  /// 0..10 = Basic, Advanced, Expert, Master, Re:Master, utage(宴会场),
+  /// friendCode(玩家信息), collection(头像), nameplate(姓名框), frame(背景),
+  /// record(最近游玩记录)
+  static const maimaiDifficulties = <int>[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
   static WahlapProxyPlatform get _platform =>
       WahlapProxyPlatform.instance;
 
   // ---- 劫持（代理）控制 ----
+
+  /// 恢复上次异常退出（崩溃/强杀进程）残留的系统代理劫持。
+  ///
+  /// 返回是否执行了恢复。[prepareProxy]/[startProxy] 内部会自动调用，
+  /// 通常无需手动调用；应用启动时主动调用可尽早还原。
+  static Future<bool> recoverProxy() => _platform.recoverProxy();
 
   /// 请求权限。Android 首次返回 false 并弹系统授权对话框（授权后再次调用返回 true）；
   /// 其余平台恒为 true。
@@ -61,21 +76,24 @@ class WahlapProxy {
 
   // ---- 成绩抓取 ----
 
-  /// 抓取中二节奏成绩页面。返回 { 难度名: HTML }。
+  /// 抓取中二节奏页面。返回 { 页面名: HTML }。
   ///
   /// [difficulties] 参考 [chuniDifficulties]
-  /// （0..8 = basic, advanced, expert, master, ultima, worldsEnd, recent,
-  /// home, playerData）。
+  /// （0..13 = basic, advanced, expert, master, ultima, worldsEnd, recent,
+  /// home, playerData, collection, nameplate, mapIcon, trophy, playlog）。
+  /// 默认抓取 0..8（成绩相关页面），收藏品等页面按需追加。
   static Future<Map<String, String>> fetchChunithmScores(
     String authUrl, {
     List<int>? difficulties,
   }) =>
       _platform.fetchChunithmScores(authUrl, difficulties: difficulties);
 
-  /// 抓取舞萌成绩页面。返回 { 难度名: HTML }。
+  /// 抓取舞萌页面。返回 { 页面名: HTML }。
   ///
   /// [difficulties] 参考 [maimaiDifficulties]
-  /// （0..4 = Basic, Advanced, Expert, Master, Re:Master）。
+  /// （0..10 = Basic, Advanced, Expert, Master, Re:Master, utage, friendCode,
+  /// collection, nameplate, frame, record）。
+  /// 默认抓取 0..6（成绩 + 宴会场 + 玩家信息），收藏品等页面按需追加。
   static Future<Map<String, String>> fetchMaimaiScores(
     String authUrl, {
     List<int>? difficulties,
