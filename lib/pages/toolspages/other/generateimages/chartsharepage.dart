@@ -28,6 +28,7 @@ class _ChartsharepageState extends State<Chartsharepage> {
   bool readWarning = false;
   int row = 3;
   int column = 3;
+  List titlesFontSize = [25.0, 18.0, 18.0, 18.0];
   List tablecontent = [];
   List<Widget> table = [];
   List tablecontentColors = [];
@@ -886,11 +887,21 @@ class _ChartsharepageState extends State<Chartsharepage> {
                             title = value;
                             _update();
                           },
-                          trailing: _buildTitleColorPicker(
-                            context,
-                            () => _update(),
-                            titleColorList,
-                            0,
+                          trailing: Row(
+                            children: [
+                              _buildTitleFontSizeInputWidget(
+                                context,
+                                () => _update(),
+                                titlesFontSize,
+                                0,
+                              ),
+                              _buildTitleColorPicker(
+                                context,
+                                () => _update(),
+                                titleColorList,
+                                0,
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -902,11 +913,21 @@ class _ChartsharepageState extends State<Chartsharepage> {
                             subtitle = value;
                             _update();
                           },
-                          trailing: _buildTitleColorPicker(
-                            context,
-                            () => _update(),
-                            titleColorList,
-                            1,
+                          trailing: Row(
+                            children: [
+                              _buildTitleFontSizeInputWidget(
+                                context,
+                                () => _update(),
+                                titlesFontSize,
+                                1,
+                              ),
+                              _buildTitleColorPicker(
+                                context,
+                                () => _update(),
+                                titleColorList,
+                                1,
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -918,11 +939,21 @@ class _ChartsharepageState extends State<Chartsharepage> {
                             tabulator = value;
                             _update();
                           },
-                          trailing: _buildTitleColorPicker(
-                            context,
-                            () => _update(),
-                            titleColorList,
-                            2,
+                          trailing: Row(
+                            children: [
+                              _buildTitleFontSizeInputWidget(
+                                context,
+                                () => _update(),
+                                titlesFontSize,
+                                2,
+                              ),
+                              _buildTitleColorPicker(
+                                context,
+                                () => _update(),
+                                titleColorList,
+                                2,
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -1118,6 +1149,9 @@ class _ChartsharepageState extends State<Chartsharepage> {
                                     setState(() {
                                       // 文本
                                       title = data['title'] as String? ?? title;
+                                      titlesFontSize =
+                                          data['titlesFontSize'] as List? ??
+                                          titlesFontSize;
                                       subtitle =
                                           data['subtitle'] as String? ??
                                           subtitle;
@@ -1293,6 +1327,7 @@ class _ChartsharepageState extends State<Chartsharepage> {
                                   );
                                   Map<String, dynamic> data = {
                                     "title": title,
+                                    "titlesFontSize": titlesFontSize,
                                     "titleColor": titleColorList[0],
                                     "formfiller": formfiller,
                                     "formfillerColor": titleColorList[1],
@@ -1750,5 +1785,54 @@ Widget _buildColorSelectWidget(
         ),
       );
     },
+  );
+}
+
+Widget _buildTitleFontSizeInputWidget(
+  BuildContext context,
+  Function update,
+  List targetList,
+  int index,
+) {
+  return IconButton(
+    onPressed: () {
+      double fontSize = targetList[index];
+      double? fontSizeTemp;
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('设置字体大小'),
+          content: Row(
+            children: [
+              Expanded(
+                child: TextFormField(
+                  initialValue: fontSize.toString(),
+                  onChanged: (value) => fontSizeTemp = double.tryParse(value),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+              },
+              child: Text('取消'),
+            ),
+            TextButton(
+              onPressed: () {
+                if (fontSizeTemp != null) {
+                  targetList[index] = fontSizeTemp;
+                }
+                update();
+                Navigator.pop(context);
+              },
+              child: Text('确定'),
+            ),
+          ],
+        ),
+      );
+    },
+    icon: Icon(Icons.font_download_outlined),
   );
 }

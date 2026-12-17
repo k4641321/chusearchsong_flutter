@@ -466,25 +466,25 @@ Future<List<Widget>> returnDiffTabBarView({
                 ),
               ),
             ),
-            Expanded(
-              child: TextButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (builder) =>
-                          Songratepage(songid: songbasedata['id'], index: i),
-                    ),
-                  );
-                },
-                child: Text(
-                  '查看Chunirec鸟率',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                ),
-              ),
-            ),
+            // Expanded(
+            //   child: TextButton(
+            //     onPressed: () {
+            //       Navigator.push(
+            //         context,
+            //         MaterialPageRoute(
+            //           builder: (builder) =>
+            //               Songratepage(songid: songbasedata['id'], index: i),
+            //         ),
+            //       );
+            //     },
+            //     child: Text(
+            //       '查看Chunirec鸟率',
+            //       style: TextStyle(
+            //         color: Theme.of(context).colorScheme.onSurface,
+            //       ),
+            //     ),
+            //   ),
+            // ),
           ],
         ),
       );

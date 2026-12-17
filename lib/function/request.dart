@@ -5,15 +5,38 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart';
 import 'dart:convert';
 
-//曲绘请求
-Future<Uint8List> postScoreToLxns(int id) async {
-  final uri = Uri.parse('https://assets2.lxns.net/chunithm/jacket/$id.png');
-  final response = await get(uri);
+//请求Chunithm新闻
+Future<String> requestSeagChunithmNews(String local) async {
+  String url =
+      'https://info-chunithm.sega.com/wp-json/thistheme/v1/articlesRest';
+  if (local == 'jp') {
+    url = 'https://info-chunithm.sega.jp/wp-json/thistheme/v1/articlesRest';
+  }
+  final response = await get(Uri.parse(url));
   if (response.statusCode != 200) {
     throw Exception('请求失败，状态码：${response.statusCode}');
   }
+  return response.body;
+}
 
-  return response.bodyBytes;
+//上传成绩到落雪
+Future<String> postScoreToLxns(List score) async {
+  final uri = Uri.parse(
+    'https://maimai.lxns.net/api/v0/user/chunithm/player/scores',
+  );
+  final response = await post(
+    uri,
+    headers: {
+      "X-User-Token": await returnlxnstoken(),
+      "Content-Type": "application/json",
+    },
+    body: jsonEncode({"scores": score}),
+  );
+
+  if (response.body.trim().isEmpty) {
+    throw Exception('请求失败，状态码：${response.statusCode}');
+  }
+  return response.body;
 }
 
 //曲绘请求

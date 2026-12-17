@@ -59,6 +59,8 @@ next:
 - [x] 夹带私货
 - [x] 牌子进度
 - [x] Bingo生成
+- [x] OverPower查看
+- [x] 国际服日服更新新闻
   
 *...more...*
 

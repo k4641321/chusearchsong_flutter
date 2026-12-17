@@ -24,6 +24,7 @@ class _BingoState extends State<Bingo> {
   bool readWarning = false;
   int row = 5;
   int column = 5;
+  List titlesFontSize = [25.0, 18.0, 18.0, 18.0];
   List tablecontent = [];
   List<Widget> table = [];
   List tablecontentColors = [];
@@ -115,14 +116,17 @@ class _BingoState extends State<Bingo> {
                     Text(
                       title,
                       style: TextStyle(
-                        fontSize: 25,
+                        fontSize: titlesFontSize[0],
                         fontWeight: FontWeight.bold,
                         color: Color(titleColorList[0]),
                       ),
                     ),
                     Text(
                       subtitle,
-                      style: TextStyle(color: Color(titleColorList[1])),
+                      style: TextStyle(
+                        color: Color(titleColorList[1]),
+                        fontSize: titlesFontSize[1],
+                      ),
                     ),
                   ],
                 ),
@@ -132,14 +136,17 @@ class _BingoState extends State<Bingo> {
                     Text(
                       tabulator,
                       style: TextStyle(
-                        // fontSize: 25,
+                        fontSize: titlesFontSize[2],
                         // fontWeight: FontWeight.bold,
                         color: Color(titleColorList[2]),
                       ),
                     ),
                     Text(
                       formfiller,
-                      style: TextStyle(color: Color(titleColorList[3])),
+                      style: TextStyle(
+                        color: Color(titleColorList[3]),
+                        fontSize: titlesFontSize[3],
+                      ),
                     ),
                   ],
                 ),
@@ -633,11 +640,21 @@ class _BingoState extends State<Bingo> {
                             title = value;
                             _update();
                           },
-                          trailing: _buildTitleColorPicker(
-                            context,
-                            () => _update(),
-                            titleColorList,
-                            0,
+                          trailing: Row(
+                            children: [
+                              _buildTitleFontSizeInputWidget(
+                                context,
+                                () => _update(),
+                                titlesFontSize,
+                                0,
+                              ),
+                              _buildTitleColorPicker(
+                                context,
+                                () => _update(),
+                                titleColorList,
+                                0,
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -649,11 +666,21 @@ class _BingoState extends State<Bingo> {
                             subtitle = value;
                             _update();
                           },
-                          trailing: _buildTitleColorPicker(
-                            context,
-                            () => _update(),
-                            titleColorList,
-                            1,
+                          trailing: Row(
+                            children: [
+                              _buildTitleFontSizeInputWidget(
+                                context,
+                                () => _update(),
+                                titlesFontSize,
+                                1,
+                              ),
+                              _buildTitleColorPicker(
+                                context,
+                                () => _update(),
+                                titleColorList,
+                                1,
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -665,11 +692,21 @@ class _BingoState extends State<Bingo> {
                             tabulator = value;
                             _update();
                           },
-                          trailing: _buildTitleColorPicker(
-                            context,
-                            () => _update(),
-                            titleColorList,
-                            2,
+                          trailing: Row(
+                            children: [
+                              _buildTitleFontSizeInputWidget(
+                                context,
+                                () => _update,
+                                titlesFontSize,
+                                2,
+                              ),
+                              _buildTitleColorPicker(
+                                context,
+                                () => _update(),
+                                titleColorList,
+                                2,
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -681,11 +718,21 @@ class _BingoState extends State<Bingo> {
                             formfiller = value;
                             _update();
                           },
-                          trailing: _buildTitleColorPicker(
-                            context,
-                            () => _update(),
-                            titleColorList,
-                            3,
+                          trailing: Row(
+                            children: [
+                              _buildTitleFontSizeInputWidget(
+                                context,
+                                () => _update,
+                                titlesFontSize,
+                                3,
+                              ),
+                              _buildTitleColorPicker(
+                                context,
+                                () => _update(),
+                                titleColorList,
+                                3,
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -865,6 +912,9 @@ class _BingoState extends State<Bingo> {
                                     setState(() {
                                       // 文本
                                       title = data['title'] as String? ?? title;
+                                      titlesFontSize =
+                                          data['titlesFontSize'] as List? ??
+                                          titlesFontSize;
                                       subtitle =
                                           data['subtitle'] as String? ??
                                           subtitle;
@@ -986,6 +1036,7 @@ class _BingoState extends State<Bingo> {
                                 onPressed: () async {
                                   Map<String, dynamic> data = {
                                     "title": title,
+                                    "titlesFontSize": titlesFontSize,
                                     "titleColor": titleColorList[0],
                                     "formfiller": formfiller,
                                     "formfillerColor": titleColorList[1],
@@ -1437,5 +1488,54 @@ Widget _buildColorSelectWidget(
         ),
       );
     },
+  );
+}
+
+Widget _buildTitleFontSizeInputWidget(
+  BuildContext context,
+  Function update,
+  List targetList,
+  int index,
+) {
+  return IconButton(
+    onPressed: () {
+      double fontSize = targetList[index];
+      double? fontSizeTemp;
+      showDialog(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('设置字体大小'),
+          content: Row(
+            children: [
+              Expanded(
+                child: TextFormField(
+                  initialValue: fontSize.toString(),
+                  onChanged: (value) => fontSizeTemp = double.tryParse(value),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+              },
+              child: Text('取消'),
+            ),
+            TextButton(
+              onPressed: () {
+                if (fontSizeTemp != null) {
+                  targetList[index] = fontSizeTemp;
+                }
+                update();
+                Navigator.pop(context);
+              },
+              child: Text('确定'),
+            ),
+          ],
+        ),
+      );
+    },
+    icon: Icon(Icons.font_download_outlined),
   );
 }

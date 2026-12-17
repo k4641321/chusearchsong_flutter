@@ -181,7 +181,7 @@ class _ToolPageState extends State<ToolPage> {
         ),
         _ToolItem(
           title: '更新日志',
-          icon: Icons.emoji_events_outlined,
+          icon: Icons.newspaper,
           pageBuilder: (_) => const Chunithmnewspage(),
         ),
       ],

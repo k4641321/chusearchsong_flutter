@@ -797,6 +797,8 @@ Widget buildImageWidget({
   double? width,
   double? height,
   BoxFit? fit,
+  Widget? errorWidget,
+  Widget? placeholder,
 }) {
   if (kIsWeb) {
     return Image.network(
@@ -805,7 +807,11 @@ Widget buildImageWidget({
       height: height,
       errorBuilder: (context, error, stackTrace) {
         log('$error\n$stackTrace');
-        return Text('$error');
+        return errorWidget ?? Text('$error');
+      },
+      loadingBuilder: (context, child, progress) {
+        if (progress == null) return child;
+        return placeholder ?? const SizedBox.shrink();
       },
       fit: fit,
     );
@@ -814,9 +820,10 @@ Widget buildImageWidget({
       imageUrl: url,
       width: width,
       height: height,
+      placeholder: placeholder == null ? null : (context, url) => placeholder,
       errorWidget: (context, url, error) {
         log('$error');
-        return Text('$error');
+        return errorWidget ?? Text('$error');
       },
       fit: fit,
     );
