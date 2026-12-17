@@ -1,7 +1,13 @@
+import 'dart:convert';
+import 'dart:developer';
+
 import 'package:chusearchsong_flutter/function/request.dart';
 import 'package:chusearchsong_flutter/function/toolsfun/generateb50fun/generateb50.dart';
 import 'package:chusearchsong_flutter/function/toolsfun/ratingcalculatorpagefun.dart';
 import 'package:flutter/material.dart';
+
+//历史版本曲目快照缓存，避免重复生成时反复请求近1MB的数据
+final Map<int, Map<int, Map<String, dynamic>>> _historicalSnapshotCache = {};
 
 //寸B50
 Future<Widget> generateother50Body({
@@ -89,42 +95,82 @@ Future<Widget> generateother50Body({
       }
     }
   } else if (type == "历史版本50") {
-    Set oldSongIdsSet = {};
-    List oldsongsData = [];
-    for (var i in allscoredata) {
-      for (var j in songsData['songs']) {
-        if (i['id'] == j['id']) {
-          if (j['version'] < historicalVersion) {
-            oldSongIdsSet.add(j['id']);
-            oldVersionScoreList.add(i);
-          } else {
-            oldsongsData.add(j);
-            newVersionScoreList.add(i);
-            // print(j);
+    //一次性获取该版本的历史曲目快照（含历史定数），避免逐曲请求触发接口限流
+    Map<int, Map<String, dynamic>> snapshotSongs = {};
+    if (_historicalSnapshotCache.containsKey(historicalVersion)) {
+      snapshotSongs = _historicalSnapshotCache[historicalVersion]!;
+    } else {
+      try {
+        final snapshot = jsonDecode(
+          await requestSongData(version: historicalVersion),
+        );
+        for (var song in (snapshot['songs'] as List)) {
+          if (song is Map<String, dynamic>) {
+            snapshotSongs[song['id']] = song;
           }
         }
+        if (snapshotSongs.isNotEmpty) {
+          _historicalSnapshotCache[historicalVersion] = snapshotSongs;
+        }
+      } catch (e) {
+        log('历史版本曲目快照获取失败：$e', name: '历史版本50', level: 1000);
       }
     }
-    List oldSongIdsList = oldSongIdsSet.toList();
-    const int batchSize = 5;
-    for (var start = 0; start < oldSongIdsList.length; start += batchSize) {
-      final int end = start + batchSize > oldSongIdsList.length
-          ? oldSongIdsList.length
-          : start + batchSize;
-      final List batch = oldSongIdsList.sublist(start, end);
-      final results = await Future.wait(
-        batch.map((id) async {
-          try {
-            return await requestSongInfo(id: id, version: historicalVersion);
-          } catch (e) {
-            return null;
-          }
-        }),
-      );
-      oldsongsData.addAll(results.whereType<Map<String, dynamic>>());
+
+    //快照获取失败时退回当前版本曲目数据，保证至少能正常出图
+    if (snapshotSongs.isEmpty) {
+      for (var song in songsData['songs']) {
+        if (song is Map<String, dynamic>) {
+          snapshotSongs[song['id']] = song;
+        }
+      }
+    } else {
+      songsData['songs'] = snapshotSongs.values.toList();
     }
 
-    songsData['songs'] = oldsongsData;
+    double? historicalLevelValue(Map<String, dynamic> score) {
+      final song = snapshotSongs[score['id']];
+      if (song == null) return null;
+      for (var k in (song['difficulties'] as List)) {
+        if (k['difficulty'] == score['level_index']) {
+          final value = k['level_value'];
+          if (value is num && value > 0) return value.toDouble();
+          return null;
+        }
+      }
+      return null;
+    }
+
+    for (var i in allscoredata) {
+      final song = snapshotSongs[i['id']];
+      if (song == null) continue;
+      if (song['version'] < historicalVersion) {
+        oldVersionScoreList.add(i);
+      } else {
+        newVersionScoreList.add(i);
+      }
+    }
+
+    //先按历史定数重算rating（复制后再改，避免污染全局成绩数据），再排序取前30/前20
+    dynamic withHistoricalRating(dynamic score) {
+      final copy = Map<String, dynamic>.from(score as Map);
+      final levelValue = historicalLevelValue(copy);
+      if (levelValue != null) {
+        copy['rating'] = calculatorRating(
+          scorestr: copy['score'].toString(),
+          diffstr: levelValue.toString(),
+        );
+      }
+      return copy;
+    }
+
+    oldVersionScoreList = oldVersionScoreList
+        .map(withHistoricalRating)
+        .toList();
+    newVersionScoreList = newVersionScoreList
+        .map(withHistoricalRating)
+        .toList();
+
     oldVersionScoreList.sort((a, b) => b['rating'].compareTo(a['rating']));
     if (oldVersionScoreList.length > 30) {
       resultScoreList = oldVersionScoreList.sublist(0, 30);
@@ -134,28 +180,6 @@ Future<Widget> generateother50Body({
     newVersionScoreList.sort((a, b) => b['rating'].compareTo(a['rating']));
     if (newVersionScoreList.length > 20) {
       newVersionScoreList = newVersionScoreList.sublist(0, 20);
-    }
-    for (var i in songsData['songs']) {
-      for (var j in oldVersionScoreList) {
-        for (var k in i['difficulties']) {
-          if (k['difficulty'] == j['level_index']) {
-            j['rating'] = calculatorRating(
-              scorestr: j['score'].toString(),
-              diffstr: k['level_value'].toString(),
-            );
-          }
-        }
-      }
-      for (var j in newVersionScoreList) {
-        for (var k in i['difficulties']) {
-          if (k['difficulty'] == j['level_index']) {
-            j['rating'] = calculatorRating(
-              scorestr: j['score'].toString(),
-              diffstr: k['level_value'].toString(),
-            );
-          }
-        }
-      }
     }
   } else {
     resultScoreList = allscoredata;
@@ -206,7 +230,8 @@ Future<Widget> generateother50Body({
       if (i['id'] == j['id']) {
         for (var k in j['difficulties']) {
           if (i['level_index'] == k['difficulty']) {
-            diffvalue = k['level_value'].toDouble();
+            final levelValue = k['level_value'];
+            diffvalue = levelValue is num ? levelValue.toDouble() : 0;
             if (type == '世界末日50') {
               originid = k['origin_id'];
             }
@@ -265,7 +290,8 @@ Future<Widget> generateother50Body({
   //b50文字
   Widget b50text = buildB50Text(
     'B${resultScoreList.length}',
-    (b30Rating / resultScoreList.length).toStringAsFixed(2),
+    (resultScoreList.isEmpty ? 0.0 : b30Rating / resultScoreList.length)
+        .toStringAsFixed(2),
   );
 
   //b20
@@ -303,7 +329,8 @@ Future<Widget> generateother50Body({
         if (i['id'] == j['id']) {
           for (var k in j['difficulties']) {
             if (i['level_index'] == k['difficulty']) {
-              diffvalue = k['level_value'].toDouble();
+              final levelValue = k['level_value'];
+              diffvalue = levelValue is num ? levelValue.toDouble() : 0;
               if (type == '世界末日50') {
                 originid = k['origin_id'];
               }
@@ -359,7 +386,10 @@ Future<Widget> generateother50Body({
     //b20文字
     b20text = buildB50Text(
       'B20',
-      (b20rating / newVersionScoreList.length).toStringAsFixed(2),
+      (newVersionScoreList.isEmpty
+              ? 0.0
+              : b20rating / newVersionScoreList.length)
+          .toStringAsFixed(2),
     );
   }
 

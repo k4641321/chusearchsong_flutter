@@ -1165,7 +1165,7 @@ Widget buildB50SongCard({
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   Text(
-                    '$diffvalue -> ${i['rating'].toString().length > 5 ? i['rating'].toString().substring(0, 5) : i['rating'].toString()}',
+                    '${diffvalue > 0 ? diffvalue : '--'} -> ${i['rating'].toString().length > 5 ? i['rating'].toString().substring(0, 5) : i['rating'].toString()}',
                     style: TextStyle(fontSize: 15),
                   ),
                 ],

@@ -102,7 +102,10 @@ class _IndexpageState extends State<Indexpage> {
     );
   }
 
-  Widget _buildWeekSongCard(Map<String, dynamic> songData) {
+  Widget _buildWeekSongCard(
+    Map<String, dynamic> songData,
+    BuildContext context,
+  ) {
     final ColorScheme cs = Theme.of(context).colorScheme;
     int songid = songData['id'];
     Map<String, dynamic> songbasedata = {};
@@ -128,11 +131,13 @@ class _IndexpageState extends State<Indexpage> {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => interSongInfo(
-          songbasedata: songbasedata,
-          songsData: songsData,
-          context: context,
-        ),
+        onTap: () {
+          interSongInfo(
+            songbasedata: songbasedata,
+            songsData: songsData,
+            context: context,
+          );
+        },
         child: Padding(
           padding: const EdgeInsets.all(10),
           child: Row(
@@ -270,11 +275,15 @@ class _IndexpageState extends State<Indexpage> {
     if (isLoading == true) {
       List<Widget> weekWidgetsResult = [];
       for (var i in weekData['songs']) {
-        weekWidgetsResult.add(_buildWeekSongCard(Map<String, dynamic>.from(i)));
+        weekWidgetsResult.add(
+          _buildWeekSongCard(Map<String, dynamic>.from(i), context),
+        );
       }
       List<Widget> weekWonthResult = [];
       for (var i in monthData['songs']) {
-        weekWonthResult.add(_buildWeekSongCard(Map<String, dynamic>.from(i)));
+        weekWonthResult.add(
+          _buildWeekSongCard(Map<String, dynamic>.from(i), context),
+        );
       }
       weekWidgets = weekWidgetsResult;
       monthWidgets = weekWonthResult;

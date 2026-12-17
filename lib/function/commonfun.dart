@@ -676,6 +676,12 @@ Future<void> interSongInfo({
 }) async {
   // List<DataRow> songData = [];
   // List<Widget> songData = [];
+  if (songbasedata.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('歌曲基本信息为空，请检查本地缓存曲目数据是否过时，如过时请前往关于界面更新')),
+    );
+    return;
+  }
   String versionname = '';
   for (var i in songsData['versions']) {
     if (i['version'] == songbasedata['version']) {

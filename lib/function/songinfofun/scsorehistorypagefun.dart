@@ -40,12 +40,25 @@ Future<List<Widget>> getLineChartAndCard({
       date.add(i['play_time']);
     }
 
+    // 部分历史记录的时间字段可能为 null，统一做安全解析
+    DateTime? tryParseDate(dynamic t) {
+      if (t is! String || t.isEmpty) return null;
+      return DateTime.tryParse(t)?.toLocal();
+    }
+
     // 日期标签格式化
     String fmtDate(dynamic t) {
-      final d = DateTime.parse(t).toLocal();
+      final d = tryParseDate(t);
+      if (d == null) return '--';
       String mm = d.month.toString().padLeft(2, '0');
       String dd = d.day.toString().padLeft(2, '0');
       return '$mm-$dd';
+    }
+
+    String fmtDateTime(dynamic t) {
+      final d = tryParseDate(t);
+      if (d == null) return '无游玩时间';
+      return d.toString().substring(0, 16);
     }
 
     int labelStep = (date.length / 6).ceil();
@@ -97,9 +110,7 @@ Future<List<Widget>> getLineChartAndCard({
                       children: [
                         if (idx >= 0 && idx < date.length)
                           TextSpan(
-                            text: DateTime.parse(
-                              date[idx],
-                            ).toLocal().toString().substring(0, 16),
+                            text: fmtDateTime(date[idx]),
                             style: const TextStyle(
                               color: Colors.black54,
                               fontSize: 11,
@@ -385,9 +396,7 @@ Future<List<Widget>> getLineChartAndCard({
                       SizedBox(width: 50),
                       Expanded(
                         child: Text(
-                          (i['rank'] as String)
-                              .replaceFirst('p', '+')
-                              .toUpperCase(),
+                          '${i['rank']}'.replaceFirst('p', '+').toUpperCase(),
                           style: const TextStyle(fontSize: 15),
                         ),
                       ),
@@ -412,7 +421,7 @@ Future<List<Widget>> getLineChartAndCard({
                       SizedBox(width: 50),
                       Expanded(
                         child: Text(
-                          '${DateTime.parse(i['play_time']).toLocal()}',
+                          tryParseDate(i['play_time'])?.toString() ?? '无游玩时间',
                           style: const TextStyle(fontSize: 15),
                         ),
                       ),
@@ -437,7 +446,7 @@ Future<List<Widget>> getLineChartAndCard({
                       SizedBox(width: 50),
                       Expanded(
                         child: Text(
-                          '${DateTime.parse(i['upload_time']).toLocal()}',
+                          tryParseDate(i['upload_time'])?.toString() ?? '无上传时间',
                           style: const TextStyle(fontSize: 15),
                         ),
                       ),

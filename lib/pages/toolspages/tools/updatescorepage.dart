@@ -62,6 +62,7 @@ class _UpdatescorepageState extends State<Updatescorepage> {
   @override
   void dispose() {
     _sub?.cancel();
+    WahlapProxy.stopProxy();
     super.dispose();
   }
 
@@ -106,7 +107,7 @@ class _UpdatescorepageState extends State<Updatescorepage> {
       final cs = Theme.of(context).colorScheme;
       return Scaffold(
         appBar: AppBar(
-          title: const Text('更新成绩'),
+          title: const Text('更新成绩Beta'),
           centerTitle: false,
           backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,

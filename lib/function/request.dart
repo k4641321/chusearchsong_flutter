@@ -490,10 +490,12 @@ Future<String> requestAliasData() async {
   return response.body;
 }
 
-//获取歌曲数据
-Future<String> requestSongData() async {
+//获取歌曲数据，传入version时获取该版本的历史快照
+Future<String> requestSongData({int? version}) async {
   final response = await get(
-    Uri.parse('https://maimai.lxns.net/api/v0/chunithm/song/list'),
+    Uri.parse(
+      'https://maimai.lxns.net/api/v0/chunithm/song/list${version != null ? "?version=$version" : ''}',
+    ),
   );
   if (response.statusCode != 200) {
     throw Exception('请求失败，状态码：${response.statusCode}');
