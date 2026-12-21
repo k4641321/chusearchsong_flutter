@@ -804,13 +804,47 @@ List<DataRow> ratingColor() {
     ),
     DataRow(
       cells: [
-        DataCell(Text('彩虹', style: TextStyle(color: Colors.purple))),
+        DataCell(
+          ShaderMask(
+            shaderCallback: (bounds) => LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Colors.blue,
+                Colors.cyan,
+                Colors.pinkAccent,
+                Colors.orange,
+                Colors.yellow,
+                Colors.green,
+                Colors.lightGreen,
+              ],
+            ).createShader(bounds),
+            child: Text('彩虹', style: TextStyle(color: Colors.white)),
+          ),
+        ),
         DataCell(Text('16.00~16.99')),
       ],
     ),
     DataRow(
       cells: [
-        DataCell(Text('彩虹(极)', style: TextStyle(color: Colors.purpleAccent))),
+        DataCell(
+          ShaderMask(
+            shaderCallback: (bounds) => LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Colors.yellow,
+                Colors.orange,
+                Colors.red,
+                Colors.pinkAccent,
+                Colors.purple,
+                Colors.blue,
+                Colors.cyan,
+              ],
+            ).createShader(bounds),
+            child: Text('彩虹(极)', style: TextStyle(color: Colors.white)),
+          ),
+        ),
         DataCell(Text('17.00~')),
       ],
     ),

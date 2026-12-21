@@ -90,7 +90,7 @@ class ThankYouListPage extends StatelessWidget {
           _buildThanksItem(
             context,
             name: 'NANY',
-            description: '发现单曲Rating计算器 苹果端无法输入小数点的问题',
+            description: '发现单曲Rating计算器 苹果端无法输入小数点的问题，发现首页玩家等级显示不对的问题',
           ),
           _buildThanksItem(
             context,
@@ -110,7 +110,7 @@ class ThankYouListPage extends StatelessWidget {
           _buildThanksItem(
             context,
             name: 'YOUMY',
-            description: '雷霆50提出者（对，就是他干的\n各种排行榜提出支持最新最热，鸟率查看提出',
+            description: '雷霆50提出者（对，就是他干的\n各种排行榜提出支持最新最热，鸟率查看提出，对工具页提出排序建议',
           ),
           _buildThanksItem(
             context,

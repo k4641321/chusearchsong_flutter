@@ -21,6 +21,7 @@ class PlayerOverviewCard extends StatelessWidget {
     final double rating = rawRating?.toDouble() ?? -1;
     final String name = hasData ? (playerData['name']?.toString() ?? '—') : '—';
     final String level = hasData ? '${playerData['level'] ?? ""}' : '—';
+    final int reborncount = hasData ? playerData['reborn_count'] : 0;
     final dynamic trophy = hasData ? playerData['trophy'] : null;
     final String? trophyColor = trophy == null
         ? null
@@ -122,7 +123,7 @@ class PlayerOverviewCard extends StatelessWidget {
         final Widget levelChip = FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: _LevelChip(cs: cs, level: level),
+          child: _LevelChip(cs: cs, level: level, reborncount: reborncount),
         );
 
         final Widget character = _CharacterImage(
@@ -296,10 +297,15 @@ class _TrophyBadge extends StatelessWidget {
 }
 
 class _LevelChip extends StatelessWidget {
-  const _LevelChip({required this.cs, required this.level});
+  const _LevelChip({
+    required this.cs,
+    required this.level,
+    required this.reborncount,
+  });
 
   final ColorScheme cs;
   final String level;
+  final int reborncount;
 
   @override
   Widget build(BuildContext context) {
@@ -316,7 +322,7 @@ class _LevelChip extends StatelessWidget {
           Icon(Icons.workspace_premium_rounded, size: 14, color: cs.primary),
           const SizedBox(width: 4),
           Text(
-            'LV. $level',
+            'LV. ${reborncount != 0 ? reborncount * 100 + (int.tryParse(level) ?? 0) : level}',
             maxLines: 1,
             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
           ),

@@ -1,4 +1,5 @@
 import 'package:chusearchsong_flutter/function/writeandreadfun.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:chusearchsong_flutter/pages/toolspages/information/brandprogresspage/brandprogresspage.dart';
 import 'package:chusearchsong_flutter/pages/toolspages/information/chunithmnewspage.dart';
 import 'package:chusearchsong_flutter/pages/toolspages/information/linkedversepage/linkedversepage.dart';
@@ -58,6 +59,41 @@ class _ToolSection {
   });
 }
 
+class _ToolCategory {
+  final String title;
+  final IconData icon;
+  final IconData selectedIcon;
+  const _ToolCategory({
+    required this.title,
+    required this.icon,
+    required this.selectedIcon,
+  });
+}
+
+/// 侧边栏分类，第一项为「全部」，其余按 [_ToolSection.title] 匹配
+const List<_ToolCategory> _toolCategories = [
+  _ToolCategory(
+    title: '全部',
+    icon: Icons.apps_outlined,
+    selectedIcon: Icons.apps_rounded,
+  ),
+  _ToolCategory(
+    title: '信息',
+    icon: Icons.info_outline_rounded,
+    selectedIcon: Icons.info_rounded,
+  ),
+  _ToolCategory(
+    title: '工具',
+    icon: Icons.handyman_outlined,
+    selectedIcon: Icons.handyman_rounded,
+  ),
+  _ToolCategory(
+    title: '其他',
+    icon: Icons.widgets_outlined,
+    selectedIcon: Icons.widgets_rounded,
+  ),
+];
+
 // ── 主窗口 ──
 
 class ToolPage extends StatefulWidget {
@@ -71,6 +107,7 @@ class _ToolPageState extends State<ToolPage> {
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
+  int _categoryIndex = 0;
 
   @override
   void dispose() {
@@ -80,112 +117,6 @@ class _ToolPageState extends State<ToolPage> {
   }
 
   List<_ToolSection> get _sections => [
-    _ToolSection(
-      title: '信息',
-      icon: Icons.info_outline_rounded,
-      items: [
-        _ToolItem(
-          title: '等级划分与判定',
-          icon: Icons.table_chart_outlined,
-          pageBuilder: (_) => RankInfo(),
-        ),
-        _ToolItem(
-          title: 'Rating颜色',
-          icon: Icons.align_vertical_bottom_outlined,
-          pageBuilder: (_) => RatingColor(),
-        ),
-        _ToolItem(
-          title: '华立机厅搜索',
-          icon: Icons.storefront,
-          pageBuilder: (_) => SearchLobbyPage(),
-        ),
-        _ToolItem(
-          title: 'Nearcade搜索',
-          icon: Icons.store,
-          pageBuilder: (_) => Nearcademap(),
-        ),
-        _ToolItem(
-          title: 'Rating趋势',
-          icon: Icons.trending_up_outlined,
-          pageBuilder: (_) => const SizedBox(),
-          onTap: (ctx) async {
-            try {
-              final playerRatingTrendData =
-                  SongDataStore.instance.playerRatingTrendData;
-              final table = await returnSpot(data: playerRatingTrendData);
-              if (!ctx.mounted) return;
-              Navigator.push(
-                ctx,
-                MaterialPageRoute(
-                  builder: (_) => RatingTrendPages(
-                    playerRatingTrendData: playerRatingTrendData,
-                    tableWidget: table,
-                  ),
-                ),
-              );
-            } catch (_) {
-              if (!ctx.mounted) return;
-              ScaffoldMessenger.of(ctx).showSnackBar(
-                const SnackBar(content: Text('获取Rating趋势失败，请尝试在关于页面更新数据')),
-              );
-            }
-          },
-        ),
-        _ToolItem(
-          title: '玩家信息',
-          icon: Icons.person_outlined,
-          pageBuilder: (_) => const SizedBox(),
-          onTap: (ctx) async {
-            try {
-              final playerdata = SongDataStore.instance.playerInfoData;
-              if (playerdata.isEmpty) {
-                ScaffoldMessenger.of(ctx).showSnackBar(
-                  const SnackBar(content: Text('获取玩家信息失败，请尝试在关于页面更新数据')),
-                );
-                return;
-              }
-              if (!ctx.mounted) return;
-              Navigator.push(
-                ctx,
-                MaterialPageRoute(
-                  builder: (_) => PlayerInfoPage(playerdata: playerdata),
-                ),
-              );
-            } catch (_) {
-              if (!ctx.mounted) return;
-              ScaffoldMessenger.of(ctx).showSnackBar(
-                const SnackBar(content: Text('获取玩家信息失败，请尝试在关于页面更新数据')),
-              );
-            }
-          },
-        ),
-        _ToolItem(
-          title: 'Rating计算方式',
-          icon: Icons.functions_outlined,
-          pageBuilder: (_) => Ratingcalculationmethodpage(),
-        ),
-        _ToolItem(
-          title: '收藏品查询',
-          icon: Icons.inventory_2_outlined,
-          pageBuilder: (_) => SearchCollectiblesPage(),
-        ),
-        _ToolItem(
-          title: 'Linke Verse',
-          icon: Icons.door_back_door_outlined,
-          pageBuilder: (_) => const Linkedversepage(),
-        ),
-        _ToolItem(
-          title: '牌子进度',
-          icon: Icons.emoji_events_outlined,
-          pageBuilder: (_) => const Brandprogresspage(),
-        ),
-        _ToolItem(
-          title: '更新日志',
-          icon: Icons.newspaper,
-          pageBuilder: (_) => const Chunithmnewspage(),
-        ),
-      ],
-    ),
     _ToolSection(
       title: '工具',
       icon: Icons.handyman_outlined,
@@ -268,6 +199,114 @@ class _ToolPageState extends State<ToolPage> {
       ],
     ),
     _ToolSection(
+      title: '信息',
+      icon: Icons.info_outline_rounded,
+      items: [
+        _ToolItem(
+          title: '牌子进度',
+          icon: Icons.emoji_events_outlined,
+          pageBuilder: (_) => const Brandprogresspage(),
+        ),
+        _ToolItem(
+          title: 'Nearcade搜索',
+          icon: Icons.store,
+          pageBuilder: (_) => Nearcademap(),
+        ),
+        _ToolItem(
+          title: 'Rating趋势',
+          icon: Icons.trending_up_outlined,
+          pageBuilder: (_) => const SizedBox(),
+          onTap: (ctx) async {
+            try {
+              final playerRatingTrendData =
+                  SongDataStore.instance.playerRatingTrendData;
+              final table = await returnSpot(data: playerRatingTrendData);
+              if (!ctx.mounted) return;
+              Navigator.push(
+                ctx,
+                MaterialPageRoute(
+                  builder: (_) => RatingTrendPages(
+                    playerRatingTrendData: playerRatingTrendData,
+                    tableWidget: table,
+                  ),
+                ),
+              );
+            } catch (_) {
+              if (!ctx.mounted) return;
+              ScaffoldMessenger.of(ctx).showSnackBar(
+                const SnackBar(content: Text('获取Rating趋势失败，请尝试在关于页面更新数据')),
+              );
+            }
+          },
+        ),
+        _ToolItem(
+          title: '玩家信息',
+          icon: Icons.person_outlined,
+          pageBuilder: (_) => const SizedBox(),
+          onTap: (ctx) async {
+            try {
+              final playerdata = SongDataStore.instance.playerInfoData;
+              if (playerdata.isEmpty) {
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  const SnackBar(content: Text('获取玩家信息失败，请尝试在关于页面更新数据')),
+                );
+                return;
+              }
+              if (!ctx.mounted) return;
+              Navigator.push(
+                ctx,
+                MaterialPageRoute(
+                  builder: (_) => PlayerInfoPage(playerdata: playerdata),
+                ),
+              );
+            } catch (_) {
+              if (!ctx.mounted) return;
+              ScaffoldMessenger.of(ctx).showSnackBar(
+                const SnackBar(content: Text('获取玩家信息失败，请尝试在关于页面更新数据')),
+              );
+            }
+          },
+        ),
+
+        _ToolItem(
+          title: '收藏品查询',
+          icon: Icons.inventory_2_outlined,
+          pageBuilder: (_) => SearchCollectiblesPage(),
+        ),
+        _ToolItem(
+          title: 'Linke Verse',
+          icon: Icons.door_back_door_outlined,
+          pageBuilder: (_) => const Linkedversepage(),
+        ),
+
+        _ToolItem(
+          title: '更新日志',
+          icon: Icons.newspaper,
+          pageBuilder: (_) => const Chunithmnewspage(),
+        ),
+        _ToolItem(
+          title: '等级划分与判定',
+          icon: Icons.table_chart_outlined,
+          pageBuilder: (_) => RankInfo(),
+        ),
+        _ToolItem(
+          title: 'Rating颜色',
+          icon: Icons.align_vertical_bottom_outlined,
+          pageBuilder: (_) => RatingColor(),
+        ),
+        _ToolItem(
+          title: '华立机厅搜索',
+          icon: Icons.storefront,
+          pageBuilder: (_) => SearchLobbyPage(),
+        ),
+        _ToolItem(
+          title: 'Rating计算方式',
+          icon: Icons.functions_outlined,
+          pageBuilder: (_) => Ratingcalculationmethodpage(),
+        ),
+      ],
+    ),
+    _ToolSection(
       title: '其他',
       icon: Icons.widgets_outlined,
       items: [
@@ -284,7 +323,12 @@ class _ToolPageState extends State<ToolPage> {
   Widget build(BuildContext context) {
     final ColorScheme cs = Theme.of(context).colorScheme;
     final String query = _query.trim().toLowerCase();
+    final _ToolCategory category = _toolCategories[_categoryIndex];
     final List<_ToolSection> sections = _sections
+        .where(
+          (section) =>
+              category.title == '全部' || section.title == category.title,
+        )
         .map(
           (section) => _ToolSection(
             title: section.title,
@@ -310,21 +354,146 @@ class _ToolPageState extends State<ToolPage> {
         scrolledUnderElevation: 0,
         titleSpacing: 20,
       ),
-      body: Scrollbar(
-        controller: _scrollController,
-        child: SingleChildScrollView(
-          controller: _scrollController,
-          padding: const EdgeInsets.only(bottom: 110),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildHeaderCard(cs),
-              if (sections.isEmpty)
-                _buildEmptyState(cs)
-              else
-                for (final section in sections) _buildSection(section, cs),
-            ],
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildHeaderCard(cs),
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildSidebar(cs),
+                const SizedBox(width: 8),
+                Expanded(child: _buildResultView(sections, cs)),
+              ],
+            ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSidebar(ColorScheme cs) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 0, 4),
+      child: SizedBox(
+        width: 88,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: Container(
+            key: const Key('toolsSidebar'),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              color: cs.surfaceContainerHigh.withAlpha(150),
+              border: Border.all(
+                color: cs.outlineVariant.withAlpha(40),
+                width: 0.8,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < _toolCategories.length; i++) ...[
+                  _buildSidebarTile(i, _toolCategories[i], cs),
+                  if (i == 0)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+                      child: Container(
+                        height: 0.8,
+                        decoration: BoxDecoration(
+                          color: cs.outlineVariant.withAlpha(50),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSidebarTile(int index, _ToolCategory item, ColorScheme cs) {
+    final bool selected = _categoryIndex == index;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(15),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            if (selected) return;
+            HapticFeedback.selectionClick();
+            setState(() => _categoryIndex = index);
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(15),
+              color: selected
+                  ? cs.primary.withAlpha(30)
+                  : cs.surface.withAlpha(120),
+              border: Border.all(
+                color: selected
+                    ? cs.primary.withAlpha(70)
+                    : cs.outlineVariant.withAlpha(40),
+                width: 0.8,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedScale(
+                  scale: selected ? 1.06 : 1,
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  child: Icon(
+                    selected ? item.selectedIcon : item.icon,
+                    size: 20,
+                    color: selected ? cs.primary : cs.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  item.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.1,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected ? cs.primary : cs.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildResultView(List<_ToolSection> sections, ColorScheme cs) {
+    return Scrollbar(
+      controller: _scrollController,
+      child: SingleChildScrollView(
+        controller: _scrollController,
+        padding: const EdgeInsets.only(bottom: 110),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (sections.isEmpty)
+              _buildEmptyState(cs)
+            else
+              for (final section in sections) _buildSection(section, cs),
+          ],
         ),
       ),
     );

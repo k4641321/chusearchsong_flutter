@@ -5,7 +5,10 @@ import 'package:flutter/material.dart';
 Future<void> savetexttranslateconfig({
   required String secretId,
   required String secretKey,
-  // required String projectId,
+  required String llmBaseUrl,
+  required String llmModel,
+  required String llmAPIKey,
+  required String selectedType,
   required BuildContext context,
 }) async {
   try {
