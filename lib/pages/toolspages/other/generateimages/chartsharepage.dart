@@ -373,6 +373,8 @@ class _ChartsharepageState extends State<Chartsharepage> {
                                                               null,
                                                               null,
                                                               -1,
+                                                              null,
+                                                              null,
                                                             );
                                                         if (!context.mounted) {
                                                           return;

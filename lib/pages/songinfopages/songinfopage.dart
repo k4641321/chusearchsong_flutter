@@ -1,21 +1,24 @@
 import 'dart:developer';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:chusearchsong_flutter/function/aliyunapi/texttranslate.dart';
 import 'package:chusearchsong_flutter/function/writeandreadfun.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import '../../function/commonfun.dart';
-import 'musicpage.dart';
+import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
+import 'package:file_picker/file_picker.dart';
+
+import '../../function/commonfun.dart';
 import '../../function/songinfofun/songinfopagefun.dart';
 import './songshareviewpage.dart';
+import 'musicpage.dart';
 
 class SongInfoPage extends StatefulWidget {
   final Map<String, dynamic> songbasedata;
   final String versionname;
   final int originid;
   final List<Widget> alias;
-  // final List<Widget> information;
 
   const SongInfoPage({
     super.key,
@@ -23,7 +26,6 @@ class SongInfoPage extends StatefulWidget {
     required this.versionname,
     required this.originid,
     required this.alias,
-    // required this.information,
   });
 
   @override
@@ -32,12 +34,13 @@ class SongInfoPage extends StatefulWidget {
 
 class _SongInfoPageState extends State<SongInfoPage> {
   IconData icon = Icons.favorite_border;
-  List<Widget> relatedCollectibles = [Text('加载中')];
-  List<Widget> information = [Text('加载中')];
-  Widget worldsendinformation = SizedBox.shrink();
-  Widget difficultyChartInfo = CircularProgressIndicator();
-  List<Widget> alias = [];
-  Widget translationtext = SizedBox.shrink();
+  final ScrollController _scrollController = ScrollController();
+  List<Widget> relatedCollectibles = [];
+  List<Widget> information = [];
+  Widget worldsendinformation = const SizedBox.shrink();
+  Widget? difficultyChartInfo;
+  Widget translationtext = const SizedBox.shrink();
+  bool _showBackToTop = false;
 
   //添加收藏
   Future<void> _add() async {
@@ -243,9 +246,9 @@ class _SongInfoPageState extends State<SongInfoPage> {
   //加载歌曲其余信息
   Future<void> loadinformation() async {
     List<Widget> result = await returnSongInformation(
-      songid: widget.songbasedata['id'],
+      // songid: widget.songbasedata['id'],
+      songbasedata: widget.songbasedata,
       context: context,
-      color: Theme.of(context).colorScheme.primary,
     );
     if (!mounted) return;
     setState(() {
@@ -257,34 +260,23 @@ class _SongInfoPageState extends State<SongInfoPage> {
   Future<void> loadworldsendinformation({
     required Map<String, dynamic> songbasedata,
   }) async {
-    List<Widget> result = [];
-    List songInfoDiffs = songbasedata['difficulties'];
+    final List<Widget> rows = [];
+    final List songInfoDiffs = songbasedata['difficulties'];
+
     final kanji = songInfoDiffs.lastWhere(
       (d) => d.keys.contains('kanji'),
       orElse: () => null,
     );
     if (kanji != null) {
       final kanjiText = kanji['kanji'];
-      result.add(
-        InkWell(
+      rows.add(
+        songInfoInfoRow(
+          context,
+          icon: Icons.tune,
+          label: '谱面属性',
+          value: kanjiText.toString(),
           onLongPress: () =>
               copytext(text: kanjiText.toString(), context: context),
-          child: Row(
-            children: [
-              Icon(
-                Icons.tune,
-                size: 18,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              SizedBox(width: 4),
-              SizedBox(
-                width: 80,
-                child: Text('谱面属性: ', style: const TextStyle(fontSize: 15)),
-              ),
-              SizedBox(width: 50),
-              Expanded(child: Text(kanjiText)),
-            ],
-          ),
         ),
       );
     }
@@ -294,63 +286,35 @@ class _SongInfoPageState extends State<SongInfoPage> {
       orElse: () => null,
     );
     if (star != null) {
-      final starValue = star['star'];
-      result.add(
-        Row(
-          children: [
-            Icon(
-              Icons.star,
-              size: 18,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            SizedBox(width: 4),
-            SizedBox(
-              width: 80,
-              child: Text('星数:', style: const TextStyle(fontSize: 15)),
-            ),
-            SizedBox(width: 50),
-            Expanded(child: Text(starValue.toString())),
-          ],
+      rows.add(
+        songInfoInfoRow(
+          context,
+          icon: Icons.star,
+          label: '星数',
+          value: star['star'].toString(),
         ),
       );
     }
-    if (result.isEmpty) {
-      return;
-    } else {
-      result.insert(0, SizedBox(height: 10));
-      result.insert(
-        0,
-        Row(
-          children: [
-            Text(
-              'World\'s End信息',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
-      );
-      if (!mounted) return;
-      setState(() {
-        worldsendinformation = Padding(
-          padding: EdgeInsetsGeometry.all(10),
-          child: Row(
-            children: [
-              Expanded(
-                child: InkWell(
-                  child: Card(
-                    color: Theme.of(context).colorScheme.secondaryContainer,
-                    child: Padding(
-                      padding: EdgeInsetsGeometry.all(8),
-                      child: Column(children: result),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+
+    if (rows.isEmpty) return;
+    final Widget card = songInfoSectionCard(
+      context,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          songInfoSectionHeader(
+            context,
+            icon: Icons.auto_awesome,
+            title: "World's End 信息",
           ),
-        );
-      });
-    }
+          ...rows,
+        ],
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      worldsendinformation = card;
+    });
   }
 
   //加载谱面信息与成绩
@@ -369,7 +333,20 @@ class _SongInfoPageState extends State<SongInfoPage> {
       log('$e \n $strack', name: 'songinfopage.dart', level: 1000);
       if (!mounted) return;
       setState(() {
-        difficultyChartInfo = Text('错误 $e \n $strack');
+        difficultyChartInfo = songInfoSectionCard(
+          context,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              songInfoSectionHeader(
+                context,
+                icon: Icons.grid_view_rounded,
+                title: '难度与成绩',
+              ),
+              songInfoEmptyHint(context, '加载失败\n$e'),
+            ],
+          ),
+        );
       });
     }
   }
@@ -377,6 +354,7 @@ class _SongInfoPageState extends State<SongInfoPage> {
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     _buttonIcon();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       loadinformation();
@@ -387,583 +365,642 @@ class _SongInfoPageState extends State<SongInfoPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final ScrollController controller = ScrollController();
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    return Scaffold(
-      // appBar: AppBar(
-      //   title: InkWell(
-      //     onLongPress: () =>
-      //         copytext(text: widget.songbasedata['title'], context: context),
-      //     child: Text('${widget.songbasedata['title']}    - 歌曲详情'),
-      //   ),
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
 
-      // ),
-      body: CustomScrollView(
-        controller: controller,
-        slivers: [
-          SliverAppBar(
-            backgroundColor: Colors.transparent,
-            expandedHeight: 350,
-            pinned: true,
-            title: autoMarqueeText(widget.songbasedata['title']),
-            flexibleSpace: FlexibleSpaceBar(
-              background: InkWell(
-                child: kIsWeb
-                    ? Image.network(
-                        'https://assets2.lxns.net/chunithm/jacket/${widget.originid}.png',
-                        height: 350,
-                        width: 350,
-                        color: isDark
-                            ? Colors.black.withValues(alpha: 0.3)
-                            : Colors.white.withValues(alpha: 0.3),
-                        colorBlendMode: isDark
-                            ? BlendMode.darken
-                            : BlendMode.lighten,
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) {
-                          return const Text('图片加载失败');
-                        },
-                      )
-                    : CachedNetworkImage(
-                        height: 350,
-                        width: 350,
-                        color: isDark
-                            ? Colors.black.withValues(alpha: 0.3)
-                            : Colors.white.withValues(alpha: 0.3),
-                        colorBlendMode: isDark
-                            ? BlendMode.darken
-                            : BlendMode.lighten,
-                        fit: BoxFit.contain,
-                        imageUrl:
-                            'https://assets2.lxns.net/chunithm/jacket/${widget.originid}.png',
-                        errorWidget: (context, error, stackTrace) {
-                          return const Text('图片加载失败');
-                        },
-                      ),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => PlayMusic(
-                        song: widget.songbasedata,
-                        songid: widget.originid,
-                      ),
-                    ),
-                  );
-                },
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final bool show = _scrollController.offset > 420;
+    if (show == _showBackToTop || !mounted) return;
+    setState(() {
+      _showBackToTop = show;
+    });
+  }
+
+  static const Map<int, String> _difficultyNames = {
+    0: 'Basic',
+    1: 'Advanced',
+    2: 'Expert',
+    3: 'Master',
+    4: 'Ultimate',
+    5: "World's End",
+  };
+
+  //前往B站搜索谱面确认
+  Future<void> _searchBilibili() async {
+    try {
+      final List<Widget> difflist = [];
+      for (var i in widget.songbasedata['difficulties']) {
+        final String? name = _difficultyNames[i['difficulty']];
+        if (name == null) continue;
+        difflist.add(
+          ListTile(
+            dense: true,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            leading: Icon(
+              Icons.music_note,
+              size: 18,
+              color: songInfoDifficultyColor(i['difficulty'] as int?),
+            ),
+            title: Text(
+              name,
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: songInfoDifficultyColor(i['difficulty'] as int?),
               ),
             ),
-            actions: [
-              IconButton(
-                onPressed: () async {
-                  try {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => Songshareviewpage(
-                          songid: widget.songbasedata['id'],
-                        ),
-                      ),
-                    );
-                  } catch (e) {
-                    log('错误$e', name: 'songinfopage.dart', level: 1000);
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(
-                      context,
-                    ).showSnackBar(SnackBar(content: Text('分享失败')));
-                  }
-                },
-                icon: Icon(Icons.share),
+            trailing: Text(
+              '${i['level'] ?? ''}',
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
-              IconButton(
-                onPressed: () async {
-                  showDialog(
-                    context: context,
-                    builder: (context) => SimpleDialog(
-                      title: Text('选择操作'),
+            ),
+            onTap: () => Navigator.of(context).pop(name),
+          ),
+        );
+      }
+      if (difflist.isEmpty) return;
+
+      final String? selectdiff = await showDialog<String>(
+        context: context,
+        builder: (context) {
+          return AlertDialog(
+            title: const Text('选择难度'),
+            contentPadding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
+            content: SizedBox(
+              width: 260,
+              child: ListView(shrinkWrap: true, children: difflist),
+            ),
+          );
+        },
+      );
+      if (selectdiff == null) return;
+
+      final Uri url = Uri.parse(
+        'bilibili://search?keyword=${Uri.encodeQueryComponent('${widget.songbasedata['title']} $selectdiff 谱面确认')}',
+      );
+      if (await canLaunchUrl(url)) {
+        await launchUrl(url);
+      } else {
+        throw Exception('Could not launch $url');
+      }
+    } catch (e, strack) {
+      log('$e\n$strack', name: 'songinfopage', level: 1000);
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('打开B站失败')));
+    }
+  }
+
+  //翻译歌曲标题
+  Future<void> _translateTitle() async {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    try {
+      final String result = await translateText(widget.songbasedata['title']);
+      if (!mounted) return;
+      setState(() {
+        translationtext = songInfoSectionCard(
+          context,
+          tint: cs.primary,
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.translate, size: 16, color: cs.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  result,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.35,
+                    color: cs.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      });
+    } catch (e, strack) {
+      log('$e\n$strack', name: 'songinfopage', level: 1000);
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('翻译失败')));
+    }
+  }
+
+  //分享歌曲
+  void _openShare() {
+    try {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) =>
+              Songshareviewpage(songid: widget.songbasedata['id']),
+        ),
+      );
+    } catch (e) {
+      log('错误$e', name: 'songinfopage.dart', level: 1000);
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('分享失败')));
+    }
+  }
+
+  //收藏操作
+  void _showFavoriteDialog() {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('收藏操作'),
+        children: [
+          ListTile(
+            leading: const Icon(Icons.add),
+            title: const Text('添加到收藏夹'),
+            onTap: () {
+              _add();
+              Navigator.of(dialogContext).pop();
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.remove),
+            title: const Text('从收藏夹移除'),
+            onTap: () {
+              _remove();
+              Navigator.of(dialogContext).pop();
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _appBarAction({
+    required IconData actionIcon,
+    required String tooltip,
+    required VoidCallback onTap,
+    Color? tint,
+  }) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    final Color foreground = tint ?? cs.primary;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 8),
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onTap,
+        iconSize: 20,
+        style: IconButton.styleFrom(
+          backgroundColor: foreground.withValues(alpha: 0.10),
+          foregroundColor: foreground,
+        ),
+        icon: Icon(actionIcon),
+      ),
+    );
+  }
+
+  Future<void> _saveJacket(String url) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    try {
+      final http.Response response = await http.get(Uri.parse(url));
+      if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
+        throw Exception('HTTP ${response.statusCode}');
+      }
+      final String? savedPath = await FilePicker.saveFile(
+        dialogTitle: '保存封面',
+        fileName: '${widget.originid}.png',
+        type: FileType.image,
+        bytes: response.bodyBytes,
+      );
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(kIsWeb || savedPath != null ? '封面已保存' : '已取消保存'),
+        ),
+      );
+    } catch (e, strack) {
+      debugPrint('保存封面失败：$e\n$strack');
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text('保存封面失败\n$e')));
+    }
+  }
+
+  //顶部封面：点击进入播放页
+  Widget _jacket(BuildContext context, {required bool isDark}) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    final String url =
+        'https://assets2.lxns.net/chunithm/jacket/${widget.originid}.png';
+    final Color tint = isDark
+        ? Colors.black.withValues(alpha: 0.3)
+        : Colors.white.withValues(alpha: 0.3);
+    final BlendMode blend = isDark ? BlendMode.darken : BlendMode.lighten;
+
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) =>
+                PlayMusic(song: widget.songbasedata, songid: widget.originid),
+          ),
+        );
+      },
+      onLongPress: () => _saveJacket(url),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                radius: 1.05,
+                colors: [
+                  cs.primary.withValues(alpha: isDark ? 0.26 : 0.14),
+                  cs.surface,
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, kToolbarHeight + 12, 24, 18),
+            child: Center(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final double width = constraints.maxWidth.isFinite
+                      ? constraints.maxWidth
+                      : 260;
+                  final double size = (width - 120).clamp(140.0, 236.0);
+                  return SizedBox(
+                    width: size,
+                    height: size,
+                    child: Stack(
                       children: [
-                        ListTile(
-                          title: Text('添加'),
-                          onTap: () {
-                            _add();
-                            Navigator.of(context).pop();
-                          },
+                        Positioned.fill(
+                          child: Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(22),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(
+                                    alpha: isDark ? 0.55 : 0.20,
+                                  ),
+                                  blurRadius: 26,
+                                  offset: const Offset(0, 10),
+                                ),
+                              ],
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(22),
+                              child: kIsWeb
+                                  ? Image.network(
+                                      url,
+                                      color: tint,
+                                      colorBlendMode: blend,
+                                      fit: BoxFit.cover,
+                                      errorBuilder:
+                                          (context, error, stackTrace) {
+                                            return const Center(
+                                              child: Text('图片加载失败'),
+                                            );
+                                          },
+                                    )
+                                  : CachedNetworkImage(
+                                      imageUrl: url,
+                                      color: tint,
+                                      colorBlendMode: blend,
+                                      fit: BoxFit.cover,
+                                      errorWidget:
+                                          (context, error, stackTrace) {
+                                            return const Center(
+                                              child: Text('图片加载失败'),
+                                            );
+                                          },
+                                    ),
+                            ),
+                          ),
                         ),
-                        ListTile(
-                          title: Text('删除'),
-                          onTap: () {
-                            _remove();
-                            Navigator.of(context).pop();
-                          },
+                        Positioned(
+                          right: 8,
+                          bottom: 8,
+                          child: Container(
+                            padding: const EdgeInsets.all(7),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.45),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.play_arrow_rounded,
+                              size: 20,
+                              color: Colors.white,
+                            ),
+                          ),
                         ),
                       ],
                     ),
                   );
                 },
-                icon: Icon(icon),
               ),
-            ],
+            ),
           ),
-          SliverToBoxAdapter(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                TextButton(
-                  onPressed: () async {
-                    try {
-                      String selectdiff = '';
-                      List<Widget> difflist = [];
-                      for (var i in widget.songbasedata['difficulties']) {
-                        switch (i['difficulty']) {
-                          case 0:
-                            difflist.add(
-                              ListTile(
-                                title: Text('Basic'),
-                                onTap: () => Navigator.of(context).pop('Basic'),
-                              ),
-                            );
-                          case 1:
-                            difflist.add(
-                              ListTile(
-                                title: Text('Advanced'),
-                                onTap: () =>
-                                    Navigator.of(context).pop('Advanced'),
-                              ),
-                            );
-                          case 2:
-                            difflist.add(
-                              ListTile(
-                                title: Text('Expert'),
-                                onTap: () =>
-                                    Navigator.of(context).pop('Expert'),
-                              ),
-                            );
-                          case 3:
-                            difflist.add(
-                              ListTile(
-                                title: Text('Master'),
-                                onTap: () =>
-                                    Navigator.of(context).pop('Master'),
-                              ),
-                            );
-                          case 4:
-                            difflist.add(
-                              ListTile(
-                                title: Text('Ultimate'),
-                                onTap: () =>
-                                    Navigator.of(context).pop('Ultimate'),
-                              ),
-                            );
-                          case 5:
-                            difflist.add(
-                              ListTile(
-                                title: Text('World\'s End'),
-                                onTap: () =>
-                                    Navigator.of(context).pop('World\'s End'),
-                              ),
-                            );
-                        }
-                      }
-
-                      selectdiff = await showDialog(
-                        context: context,
-                        builder: (context) {
-                          return AlertDialog(
-                            title: Text('选择难度'),
-                            content: SizedBox(
-                              height: 300,
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: difflist,
-                              ),
-                            ),
-                          );
-                        },
-                      );
-                      final Uri url = Uri.parse(
-                        'bilibili://search?keyword=${Uri.encodeQueryComponent('${widget.songbasedata['title']} $selectdiff 谱面确认')}',
-                      );
-                      if (await canLaunchUrl(url)) {
-                        await launchUrl(url);
-                      } else if (!await canLaunchUrl(url)) {
-                        throw Exception('Could not launch $url');
-                      }
-                    } catch (e, strack) {
-                      log('$e\n$strack', name: 'songinfopage', level: 1000);
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(SnackBar(content: Text('打开B站失败')));
-                    }
-                  },
-                  child: Text(
-                    '前往B站搜索谱面确认',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                    textAlign: TextAlign.center,
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 64,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [cs.surface.withValues(alpha: 0), cs.surface],
                   ),
                 ),
-                TextButton(
-                  onPressed: () async {
-                    try {
-                      // String result = await translateText(
-                      //   sourceText: widget.songbasedata['title'],
-                      //   context: context,
-                      // );
-                      final translate = await AliTextTranslate.create();
-                      final String result = await translate.translate(
-                        text: widget.songbasedata['title'],
-                      );
-                      if (!context.mounted) return;
-                      setState(() {
-                        translationtext = Text(result);
-                      });
-                    } catch (e, strack) {
-                      log('$e\n$strack', name: 'songinfopage', level: 1000);
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(SnackBar(content: Text('翻译失败')));
-                    }
-                  },
-                  child: Text(
-                    '翻译歌曲标题',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                ),
-                translationtext,
-                Padding(
-                  padding: EdgeInsetsGeometry.all(10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: InkWell(
-                          child: Card(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.secondaryContainer,
-                            child: Padding(
-                              padding: EdgeInsetsGeometry.all(8),
-                              child: Column(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceEvenly,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Text(
-                                        '基本信息',
-                                        style: TextStyle(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                        textAlign: TextAlign.left,
-                                      ),
-                                    ],
-                                  ),
-                                  SizedBox(height: 10),
-                                  InkWell(
-                                    onLongPress: () => copytext(
-                                      context: context,
-                                      text: widget.songbasedata['id']
-                                          .toString(),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          Icons.numbers,
-                                          size: 18,
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.primary,
-                                        ),
-                                        SizedBox(width: 4),
-                                        SizedBox(
-                                          width: 80,
-                                          child: const Text(
-                                            '落雪id：',
-                                            style: TextStyle(fontSize: 15),
-                                          ),
-                                        ),
-                                        SizedBox(width: 50),
-                                        Expanded(
-                                          child: Text(
-                                            '${widget.songbasedata['id']}',
-                                            style: const TextStyle(
-                                              fontSize: 15,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const Divider(),
-                                  InkWell(
-                                    onLongPress: () => copytext(
-                                      context: context,
-                                      text: widget.songbasedata['title']
-                                          .toString(),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          Icons.music_note,
-                                          size: 18,
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.primary,
-                                        ),
-                                        SizedBox(width: 4),
-                                        SizedBox(
-                                          width: 80,
-                                          child: const Text(
-                                            '曲名：',
-                                            style: TextStyle(fontSize: 15),
-                                          ),
-                                        ),
-                                        SizedBox(width: 50),
-                                        Expanded(
-                                          child: Text(
-                                            '${widget.songbasedata['title']}',
-                                            style: const TextStyle(
-                                              fontSize: 15,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const Divider(),
-                                  InkWell(
-                                    onLongPress: () => copytext(
-                                      context: context,
-                                      text: widget.songbasedata['genre']
-                                          .toString(),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          Icons.category,
-                                          size: 18,
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.primary,
-                                        ),
-                                        SizedBox(width: 4),
-                                        SizedBox(
-                                          width: 80,
-                                          child: const Text(
-                                            '分类：',
-                                            style: TextStyle(fontSize: 15),
-                                          ),
-                                        ),
-                                        SizedBox(width: 50),
-                                        Expanded(
-                                          child: Text(
-                                            '${widget.songbasedata['genre']}',
-                                            style: const TextStyle(
-                                              fontSize: 15,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const Divider(),
-                                  InkWell(
-                                    onLongPress: () => copytext(
-                                      text: widget.versionname.toString(),
-                                      context: context,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          Icons.update,
-                                          size: 18,
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.primary,
-                                        ),
-                                        SizedBox(width: 4),
-                                        SizedBox(
-                                          width: 80,
-                                          child: Text(
-                                            '版本：',
-                                            style: const TextStyle(
-                                              fontSize: 15,
-                                            ),
-                                          ),
-                                        ),
-                                        SizedBox(width: 50),
-                                        Expanded(
-                                          child: Text(widget.versionname),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const Divider(),
-                                  InkWell(
-                                    onLongPress: () => copytext(
-                                      text: widget.songbasedata['bpm']
-                                          .toString(),
-                                      context: context,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          Icons.speed,
-                                          size: 18,
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.primary,
-                                        ),
-                                        SizedBox(width: 4),
-                                        SizedBox(
-                                          width: 80,
-                                          child: Text(
-                                            'BPM：',
-                                            style: const TextStyle(
-                                              fontSize: 15,
-                                            ),
-                                          ),
-                                        ),
-                                        SizedBox(width: 50),
-                                        Expanded(
-                                          child: Text(
-                                            '${widget.songbasedata['bpm']}',
-                                            style: const TextStyle(
-                                              fontSize: 15,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const Divider(),
-                                  InkWell(
-                                    onLongPress: () => copytext(
-                                      text: widget.songbasedata['artist']
-                                          .toString(),
-                                      context: context,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          Icons.person,
-                                          size: 18,
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.primary,
-                                        ),
-                                        SizedBox(width: 4),
-                                        SizedBox(
-                                          width: 80,
-                                          child: Text(
-                                            '曲师：',
-                                            style: const TextStyle(
-                                              fontSize: 15,
-                                            ),
-                                          ),
-                                        ),
-                                        SizedBox(width: 50),
-                                        Expanded(
-                                          child: Text(
-                                            ' ${widget.songbasedata['artist']}',
-                                            style: const TextStyle(
-                                              fontSize: 15,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsetsGeometry.all(10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: InkWell(
-                          child: Card(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.secondaryContainer,
-                            child: Padding(
-                              padding: EdgeInsetsGeometry.all(8),
-                              child: Column(children: information),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsetsGeometry.all(10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: InkWell(
-                          child: Card(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.secondaryContainer,
-                            child: Padding(
-                              padding: EdgeInsetsGeometry.all(8),
-                              child: Wrap(
-                                alignment: WrapAlignment.center,
-                                spacing: 10,
-                                children: widget.alias,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsetsGeometry.all(10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: InkWell(
-                          child: Card(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.secondaryContainer,
-                            child: Padding(
-                              padding: EdgeInsetsGeometry.all(8),
-                              child: Wrap(
-                                alignment: WrapAlignment.center,
-                                spacing: 10,
-                                runSpacing: 5,
-                                children: relatedCollectibles,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                worldsendinformation,
-                difficultyChartInfo,
-              ],
+              ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  //曲名 / 曲师 / 关键标签
+  Widget _titleBlock(BuildContext context) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    final Map<String, dynamic> data = widget.songbasedata;
+    return songInfoSectionCard(
+      context,
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '${data['title'] ?? ''}',
+            style: TextStyle(
+              fontSize: 19,
+              height: 1.28,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.2,
+              color: cs.onSurface,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Icon(Icons.mic_none, size: 15, color: cs.primary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  '${data['artist'] ?? '未知曲师'}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13.5, color: cs.onSurfaceVariant),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              songInfoPill(context, text: '分类 · ${data['genre'] ?? '未知'}'),
+              songInfoPill(context, text: '版本 · ${widget.versionname}'),
+              songInfoPill(context, text: 'BPM · ${data['bpm'] ?? '?'}'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  //主要操作
+  Widget _actionRow(BuildContext context) {
+    return songInfoActionBar(
+      context,
+      const [
+        SongInfoAction(
+          icon: Icons.smart_display_outlined,
+          label: 'B站谱面确认',
+          primary: true,
+        ),
+        SongInfoAction(icon: Icons.translate, label: '翻译标题'),
+        SongInfoAction(icon: Icons.copy_all_outlined, label: '复制曲名'),
+        SongInfoAction(icon: Icons.ios_share, label: '分享'),
+      ],
+      (index) {
+        switch (index) {
+          case 0:
+            _searchBilibili();
+          case 1:
+            _translateTitle();
+          case 2:
+            copytext(text: '${widget.songbasedata['title']}', context: context);
+          case 3:
+            _openShare();
+        }
+      },
+    );
+  }
+
+  //曲目资料：基础字段 + 接口补充字段
+  Widget _infoCard(BuildContext context) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    final Map<String, dynamic> data = widget.songbasedata;
+
+    Widget row({
+      required IconData rowIcon,
+      required String label,
+      required String value,
+    }) {
+      return songInfoInfoRow(
+        context,
+        icon: rowIcon,
+        label: label,
+        value: value,
+        onLongPress: () => copytext(text: value, context: context),
+      );
+    }
+
+    final List<Widget> extra = information.isEmpty
+        ? [songInfoLoadingHint(context, '加载中…')]
+        : information;
+
+    return songInfoSectionCard(
+      context,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          songInfoSectionHeader(
+            context,
+            icon: Icons.description_outlined,
+            title: '曲目资料',
+          ),
+          row(rowIcon: Icons.tag, label: '落雪 id', value: '${data['id']}'),
+          row(
+            rowIcon: Icons.music_note_outlined,
+            label: '曲名',
+            value: '${data['title']}',
+          ),
+          row(
+            rowIcon: Icons.category_outlined,
+            label: '分类',
+            value: '${data['genre']}',
+          ),
+          row(rowIcon: Icons.update, label: '版本', value: widget.versionname),
+          row(rowIcon: Icons.speed, label: 'BPM', value: '${data['bpm']}'),
+          row(
+            rowIcon: Icons.person_outline,
+            label: '曲师',
+            value: '${data['artist']}',
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Divider(
+              height: 1,
+              color: cs.outlineVariant.withValues(alpha: 0.5),
+            ),
+          ),
+          ...extra,
+        ],
+      ),
+    );
+  }
+
+  //别名标签
+  Widget _aliasCard(BuildContext context) {
+    return songInfoTagSection(
+      context,
+      icon: Icons.sell_outlined,
+      title: '别名',
+      children: widget.alias.isEmpty
+          ? [songInfoEmptyHint(context, '暂无别名')]
+          : widget.alias,
+    );
+  }
+
+  //关联收藏品
+  Widget _relatedCard(BuildContext context) {
+    return songInfoSectionCard(
+      context,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          songInfoSectionHeader(
+            context,
+            icon: Icons.collections_bookmark_outlined,
+            title: '关联收藏品',
+          ),
+          if (relatedCollectibles.isEmpty)
+            songInfoLoadingHint(context, '加载中…')
+          else
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: relatedCollectibles,
+            ),
+        ],
+      ),
+    );
+  }
+
+  //谱面难度与成绩
+  Widget _chartCard(BuildContext context) {
+    return difficultyChartInfo ??
+        songInfoSectionCard(
+          context,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              songInfoSectionHeader(
+                context,
+                icon: Icons.grid_view_rounded,
+                title: '难度与成绩',
+              ),
+              songInfoLoadingHint(context, '正在加载谱面信息…'),
+            ],
+          ),
+        );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool isFavorite = icon == Icons.favorite;
+
+    return Scaffold(
+      backgroundColor: cs.surface,
+      floatingActionButton: _showBackToTop
+          ? FloatingActionButton.small(
+              tooltip: '回到顶部',
+              onPressed: () {
+                _scrollController.animateTo(
+                  0,
+                  duration: const Duration(milliseconds: 420),
+                  curve: Curves.easeOutCubic,
+                );
+              },
+              child: const Icon(Icons.vertical_align_top_rounded),
+            )
+          : null,
+      body: Scrollbar(
+        controller: _scrollController,
+        child: CustomScrollView(
+          controller: _scrollController,
+          slivers: [
+            SliverAppBar(
+              backgroundColor: cs.surface,
+              surfaceTintColor: Colors.transparent,
+              scrolledUnderElevation: 0,
+              elevation: 0,
+              expandedHeight: 320,
+              pinned: true,
+              title: autoMarqueeText('${widget.songbasedata['title']}'),
+              flexibleSpace: FlexibleSpaceBar(
+                collapseMode: CollapseMode.parallax,
+                background: _jacket(context, isDark: isDark),
+              ),
+              actions: [
+                _appBarAction(
+                  actionIcon: icon,
+                  tooltip: isFavorite ? '已收藏' : '未收藏',
+                  onTap: _showFavoriteDialog,
+                  tint: isFavorite ? cs.error : null,
+                ),
+                const SizedBox(width: 6),
+              ],
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _titleBlock(context),
+                    _actionRow(context),
+                    translationtext,
+                    _infoCard(context),
+                    _aliasCard(context),
+                    _relatedCard(context),
+                    worldsendinformation,
+                    _chartCard(context),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

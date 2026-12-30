@@ -428,6 +428,44 @@ Widget buildDifficultyUpDropdownMenu({
   );
 }
 
+//是否需要解锁
+Widget buildIfLockDropdownMenu({
+  int? initialSelection,
+  ValueChanged<int?>? onSelected,
+}) {
+  return DropdownMenu<int>(
+    menuHeight: 300.0,
+    width: double.infinity,
+    initialSelection: initialSelection ?? -1,
+    selectOnly: true,
+    onSelected: onSelected,
+    dropdownMenuEntries: const [
+      DropdownMenuEntry<int>(label: '全部', value: -1),
+      DropdownMenuEntry<int>(label: '无需解锁', value: 0),
+      DropdownMenuEntry<int>(label: '需解锁', value: 1),
+    ],
+  );
+}
+
+//是否删除
+Widget buildIfDeleteDropdownMenu({
+  int? initialSelection,
+  ValueChanged<int?>? onSelected,
+}) {
+  return DropdownMenu<int>(
+    menuHeight: 300.0,
+    width: double.infinity,
+    initialSelection: initialSelection ?? -1,
+    selectOnly: true,
+    onSelected: onSelected,
+    dropdownMenuEntries: const [
+      DropdownMenuEntry<int>(label: '全部', value: -1),
+      DropdownMenuEntry<int>(label: '未删除', value: 0),
+      DropdownMenuEntry<int>(label: '已删除', value: 1),
+    ],
+  );
+}
+
 //是否游玩
 Widget buildIfPlayDropdownMenu({
   String? initialSelection,

@@ -5,15 +5,39 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart';
 import 'dart:convert';
 
-//段位列表
-Future<String> requestCourse() async {
-  final uri = Uri.parse('https://maimai.lxns.net/api/v0/chunithm/course/list');
-  final response = await get(uri);
+//大模型翻译（OpenAI Compatible Chat Completions）
+Future<String> requestllmTranslation(String translationText) async {
+  Map<String, dynamic> config = await (await ReadData.create()).readConfig();
+  String llmBaseUrl = config['texttranslate']['llmBaseUrl'];
+  String llmModel = config['texttranslate']['llmModel'];
+  String llmAPIKey = config['texttranslate']['llmAPIKey'];
+  final uri = Uri.parse(llmBaseUrl);
+  final response = await post(
+    uri,
+    headers: {
+      "Authorization": "Bearer $llmAPIKey",
+      "Content-Type": "application/json",
+    },
+    body: jsonEncode({
+      "model": llmModel,
+      "messages": [
+        {
+          "role": "user",
+          "content": "你是一个翻译家，需要精准翻译下面的话，只要翻译结果，不要其余内容：\n$translationText",
+        },
+      ],
+    }),
+  );
   if (response.statusCode != 200) {
-    throw Exception('请求失败，状态码：${response.statusCode}');
+    throw Exception('请求失败，状态码：${response.statusCode}: ${response.body}');
   }
 
-  return response.body;
+  final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+  final content = decoded['choices']?[0]?['message']?['content'];
+  if (content is! String) {
+    throw Exception('返回内容无法解析：${response.body}');
+  }
+  return content.trim();
 }
 
 //请求Chunithm新闻
@@ -503,11 +527,12 @@ Future<String> requestAliasData() async {
 
 //获取歌曲数据，传入version时获取该版本的历史快照
 Future<String> requestSongData({int? version}) async {
-  final response = await get(
-    Uri.parse(
-      'https://maimai.lxns.net/api/v0/chunithm/song/list${version != null ? "?version=$version" : ''}',
-    ),
-  );
+  String url =
+      'https://maimai.lxns.net/api/v0/chunithm/song/list?all=true&notes=true';
+  if (version != null) {
+    url = 'https://maimai.lxns.net/api/v0/chunithm/song/list?version=$version}';
+  }
+  final response = await get(Uri.parse(url));
   if (response.statusCode != 200) {
     throw Exception('请求失败，状态码：${response.statusCode}');
   }

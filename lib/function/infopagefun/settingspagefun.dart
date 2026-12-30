@@ -18,6 +18,11 @@ Future<void> savetexttranslateconfig({
     }
     config['texttranslate']['accessKeyId'] = secretId;
     config['texttranslate']['accessKeySecret'] = secretKey;
+    config['texttranslate']['translationType'] = selectedType;
+    config['texttranslate']['llmBaseUrl'] = llmBaseUrl;
+    config['texttranslate']['llmModel'] = llmModel;
+    config['texttranslate']['llmAPIKey'] = llmAPIKey;
+    // print(config['texttranslate']);
     // config['texttranslate']['projectId'] = projectId;
     await (await WriteData.create()).writeConfig(config);
     if (!context.mounted) return;

@@ -168,9 +168,11 @@ Future<Map<String, dynamic>> filter(
   int? specialfilter,
   int? onlysearch,
   int? difficultyIndex,
+  int? delete,
+  int? locked,
 ) async {
   log(
-    '$title $genre $version $difficultydown $difficultyup $ifplay $bpmup $bpmdown $isSearch $count $specialfilter $onlysearch $difficultyIndex',
+    '$title $genre $version $difficultydown $difficultyup $ifplay $bpmup $bpmdown $isSearch $count $specialfilter $onlysearch $difficultyIndex $delete $locked',
   );
 
   //信息展示
@@ -194,12 +196,18 @@ Future<Map<String, dynamic>> filter(
       (difficultyIndex ?? -1) != -1;
   final bool hasPlay = ifplay != '-1';
 
+  // 删除状态 / 解锁状态（未传时视为“全部”）
+  final int deleteFilter = delete ?? -1;
+  final int lockedFilter = locked ?? -1;
+
   if (!hasKeyword &&
       !hasGenre &&
       !hasVersion &&
       !hasDifficulty &&
       !bpmSet &&
       !hasPlay &&
+      deleteFilter == -1 &&
+      lockedFilter == -1 &&
       isSearch == true) {
     log('未选择条件');
     return {};
@@ -227,6 +235,7 @@ Future<Map<String, dynamic>> filter(
         }
       }
     }
+
     return false;
   }
 
@@ -392,6 +401,22 @@ Future<Map<String, dynamic>> filter(
     }).toList();
   } else {
     log("跳过BPM筛选");
+  }
+
+  //筛选删除状态 / 解锁状态（作为独立条件，与关键词等条件同时生效）
+  if (deleteFilter != -1) {
+    songresultMap = songresultMap.where((song) {
+      return (song['disabled'] == true) == (deleteFilter == 1);
+    }).toList();
+  } else {
+    log("跳过删除状态筛选");
+  }
+  if (lockedFilter != -1) {
+    songresultMap = songresultMap.where((song) {
+      return (song['locked'] == true) == (lockedFilter == 1);
+    }).toList();
+  } else {
+    log("跳过解锁状态筛选");
   }
 
   //筛选游玩记录

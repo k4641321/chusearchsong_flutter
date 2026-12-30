@@ -147,6 +147,18 @@ class ImplementLocal extends WahlapProxyPlatform {
   }
 
   @override
+  Future<Map<String, String>> fetchChunithmMusicDetails(
+    String authUrl,
+    List<({int idx, int genre, int diff})> songs,
+  ) async {
+    try {
+      return await WahlapClient().fetchChunithmMusicDetails(authUrl, songs);
+    } finally {
+      _hookServer?.clearHooking();
+    }
+  }
+
+  @override
   Future<Map<String, String>> fetchMaimaiScores(
     String authUrl, {
     List<int>? difficulties,

@@ -47,8 +47,9 @@ class WahlapClient {
 
   /// 抓取中二节奏成绩页面。返回 { 难度名: HTML }。
   ///
-  /// [difficulties] 0..13 = basic, advanced, expert, master, ultima, worldsEnd,
-  /// recent, home, playerData, collection, nameplate, mapIcon, trophy, playlog。
+  /// [difficulties] 0..14 = basic, advanced, expert, master, ultima, worldsEnd,
+  /// recent, home, playerData, collection, nameplate, mapIcon, trophy, playlog,
+  /// courseList（段位认定）。
   Future<Map<String, String>> fetchChunithmScores(
     String authUrl, {
     List<int>? difficulties,
@@ -103,6 +104,49 @@ class WahlapClient {
     return result;
   }
 
+  /// 逐曲抓取单曲详情页（含游玩次数 / PC 数）。
+  ///
+  /// `record/musicDetail/` 是通用页面：先用 POST `record/musicGenre/sendMusicDetail/`
+  /// 提交 `idx`（乐曲 id）+ `genre` + `diff`（难度）+ `token` 指定曲目，
+  /// 再 GET `record/musicDetail/` 渲染该曲详情。曲目三元组取自成绩列表页
+  /// （basic..ultima 每曲条目里的 hidden input：`idx` / `genre` / `diff`）。
+  ///
+  /// 详情页一次返回该曲**所有已游玩难度**的数据（每难度一个 `.music_box` 块，
+  /// 含分数/游玩次数/达成图标），因此同一 `idx` 只抓取一次，
+  /// [songs] 里该曲的每个 `diff` 都映射到同一份 HTML。
+  /// 返回 { '$idx-$diff': musicDetail HTML }。
+  /// 每曲两次请求，曲目多时耗时较长；只传需要的曲目（如仅已有成绩的）。
+  Future<Map<String, String>> fetchChunithmMusicDetails(
+    String authUrl,
+    List<({int idx, int genre, int diff})> songs,
+  ) async {
+    _validateAuthUrl(authUrl, 'chunithm');
+    final result = <String, String>{};
+    authUrl = authUrl.replaceFirst('http://', 'https://');
+    final first = await _getFollowing(authUrl);
+    _assertNotErrorPage(first.body, 'chunithm 授权链接');
+    final token = _cookieValue('_t');
+    // 同一曲只抓一次：详情页含所有已游玩难度。
+    final fetched = <int>{};
+    for (final s in songs) {
+      if (!fetched.add(s.idx)) continue;
+      await _post(
+        'https://chunithm.wahlap.com/mobile/record/musicGenre/sendMusicDetail/',
+        'idx=${s.idx}&genre=${s.genre}&diff=${s.diff}&token=$token',
+      );
+      final page = await _getFollowing(
+        'https://chunithm.wahlap.com/mobile/record/musicDetail/',
+      );
+      _assertNotErrorPage(page.body, 'musicDetail(idx=${s.idx})');
+      for (final t in songs) {
+        if (t.idx == s.idx) {
+          result['${t.idx}-${t.diff}'] = page.body;
+        }
+      }
+    }
+    return result;
+  }
+
   // ---- URL 表 ----
 
   static (String?, String, String) _chuniUrls(int diff) {
@@ -121,6 +165,7 @@ class WahlapClient {
       11: (null, 'collection/mapIcon', 'mapIcon'),
       12: (null, 'collection/trophy/setMain', 'trophy'),
       13: (null, 'record/playlog', 'playlog'),
+      14: (null, 'record/courseList/', 'courseList'),
     };
     return table[diff]!;
   }

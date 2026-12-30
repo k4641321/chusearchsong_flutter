@@ -28,7 +28,7 @@ class WahlapProxy {
   /// 0..13 = basic, advanced, expert, master, ultima, worldsEnd, recent,
   /// home, playerData, collection(角色), nameplate(名牌版), mapIcon(地图头像),
   /// trophy(主称号，仅图片称号可用), playlog(最近游玩记录)
-  static const chuniDifficulties = <int>[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
+  static const chuniDifficulties = <int>[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
 
   /// 舞萌 (maimai) 抓取页面索引
   ///
@@ -99,6 +99,18 @@ class WahlapProxy {
     List<int>? difficulties,
   }) =>
       _platform.fetchMaimaiScores(authUrl, difficulties: difficulties);
+
+  /// 逐曲抓取中二节奏单曲详情页（含每曲游玩次数 / PC 数）。
+  ///
+  /// `record/musicDetail/` 是通用页面，需先 POST `sendMusicDetail/` 指定曲目：
+  /// 传 `idx`（乐曲 id）+ `genre` + `diff`（难度），三元组来自成绩列表页
+  /// （basic..ultima HTML 里每曲条目的 hidden input）。
+  /// 返回 { '$idx-$diff': musicDetail HTML }。每曲两次请求，只传需要的曲目。
+  static Future<Map<String, String>> fetchChunithmMusicDetails(
+    String authUrl,
+    List<({int idx, int genre, int diff})> songs,
+  ) =>
+      _platform.fetchChunithmMusicDetails(authUrl, songs);
 
   /// 事件流：
   /// - { type: "status", data: "running"/"stopped", subType: 详情 }

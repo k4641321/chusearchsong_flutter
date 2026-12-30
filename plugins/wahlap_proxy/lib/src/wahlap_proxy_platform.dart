@@ -71,6 +71,13 @@ abstract class WahlapProxyPlatform extends PlatformInterface {
     throw UnsupportedError('当前平台不支持');
   }
 
+  Future<Map<String, String>> fetchChunithmMusicDetails(
+    String authUrl,
+    List<({int idx, int genre, int diff})> songs,
+  ) {
+    throw UnsupportedError('当前平台不支持');
+  }
+
   /// 事件流：{type: status|log|authUrl, data, subType}
   Stream<Map<String, dynamic>> get events {
     throw UnsupportedError('当前平台不支持');

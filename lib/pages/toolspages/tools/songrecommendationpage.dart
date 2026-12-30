@@ -159,6 +159,8 @@ class _SongRecommendationPageState extends State<SongRecommendationPage>
         0,
         selectedOnlySearch,
         -1,
+        null,
+        null,
       );
       return resultsMap['songs'];
     } catch (e, strack) {

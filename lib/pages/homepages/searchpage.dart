@@ -22,6 +22,8 @@ class _SearchPageState extends State<SearchPage> {
   int? selectedSpecialFilter = 0;
   int? selectedOnlySearch = 0;
   int? selectedDifficultyIndex = -1;
+  int? selectedDeleteIndex = -1;
+  int? selectedLockedIndex = -1;
   int? bpmup;
   int? bpmdown;
   List<Widget> searchResults = [];
@@ -85,6 +87,8 @@ class _SearchPageState extends State<SearchPage> {
         selectedSpecialFilter,
         selectedOnlySearch,
         selectedDifficultyIndex,
+        selectedDeleteIndex,
+        selectedLockedIndex,
       );
       if (!mounted) return;
       List<Widget> results = await search(
@@ -653,88 +657,17 @@ class _SearchPageState extends State<SearchPage> {
                                 ),
                               ),
                               _showother
-                                  ? Row(
+                                  ? Column(
                                       children: [
-                                        Expanded(
-                                          child: buildIfPlayDropdownMenu(
-                                            initialSelection: selectedifPlay,
-                                            onSelected: (String? value) {
-                                              setState(() {
-                                                selectedifPlay = value;
-                                              });
-                                              try {
-                                                _performSearch();
-                                              } catch (e) {
-                                                ScaffoldMessenger.of(
-                                                  context,
-                                                ).showSnackBar(
-                                                  SnackBar(
-                                                    content: Text(
-                                                      '搜索失败，可能是数据丢失',
-                                                    ),
-                                                  ),
-                                                );
-                                              }
-                                            },
-                                          ),
-                                        ),
-                                        Expanded(
-                                          child: buildSpecialFilterDropdownMenu(
-                                            initialSelection:
-                                                selectedSpecialFilter,
-                                            onSelected: (int? value) {
-                                              setState(() {
-                                                selectedSpecialFilter = value;
-                                              });
-                                              try {
-                                                _performSearch();
-                                              } catch (e) {
-                                                ScaffoldMessenger.of(
-                                                  context,
-                                                ).showSnackBar(
-                                                  SnackBar(
-                                                    content: Text(
-                                                      '搜索失败，可能是数据丢失',
-                                                    ),
-                                                  ),
-                                                );
-                                              }
-                                            },
-                                          ),
-                                        ),
-                                        Expanded(
-                                          child: buildOnlySearchDropdownMenu(
-                                            initialSelection:
-                                                selectedOnlySearch,
-                                            onSelected: (int? value) {
-                                              setState(() {
-                                                selectedOnlySearch = value;
-                                              });
-                                              try {
-                                                _performSearch();
-                                              } catch (e) {
-                                                ScaffoldMessenger.of(
-                                                  context,
-                                                ).showSnackBar(
-                                                  SnackBar(
-                                                    content: Text(
-                                                      '搜索失败，可能是数据丢失',
-                                                    ),
-                                                  ),
-                                                );
-                                              }
-                                            },
-                                          ),
-                                        ),
-                                        Expanded(
-                                          child:
-                                              buildDifficultyIndexDropdownMenu(
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: buildIfPlayDropdownMenu(
                                                 initialSelection:
-                                                    selectedDifficultyIndex,
-                                                onSelected: (int? value) {
+                                                    selectedifPlay,
+                                                onSelected: (String? value) {
                                                   setState(() {
-                                                    selectedDifficultyIndex =
-                                                        value;
+                                                    selectedifPlay = value;
                                                   });
                                                   try {
                                                     _performSearch();
@@ -751,6 +684,138 @@ class _SearchPageState extends State<SearchPage> {
                                                   }
                                                 },
                                               ),
+                                            ),
+                                            Expanded(
+                                              child:
+                                                  buildSpecialFilterDropdownMenu(
+                                                    initialSelection:
+                                                        selectedSpecialFilter,
+                                                    onSelected: (int? value) {
+                                                      setState(() {
+                                                        selectedSpecialFilter =
+                                                            value;
+                                                      });
+                                                      try {
+                                                        _performSearch();
+                                                      } catch (e) {
+                                                        ScaffoldMessenger.of(
+                                                          context,
+                                                        ).showSnackBar(
+                                                          SnackBar(
+                                                            content: Text(
+                                                              '搜索失败，可能是数据丢失',
+                                                            ),
+                                                          ),
+                                                        );
+                                                      }
+                                                    },
+                                                  ),
+                                            ),
+                                            Expanded(
+                                              child:
+                                                  buildOnlySearchDropdownMenu(
+                                                    initialSelection:
+                                                        selectedOnlySearch,
+                                                    onSelected: (int? value) {
+                                                      setState(() {
+                                                        selectedOnlySearch =
+                                                            value;
+                                                      });
+                                                      try {
+                                                        _performSearch();
+                                                      } catch (e) {
+                                                        ScaffoldMessenger.of(
+                                                          context,
+                                                        ).showSnackBar(
+                                                          SnackBar(
+                                                            content: Text(
+                                                              '搜索失败，可能是数据丢失',
+                                                            ),
+                                                          ),
+                                                        );
+                                                      }
+                                                    },
+                                                  ),
+                                            ),
+                                            Expanded(
+                                              child:
+                                                  buildDifficultyIndexDropdownMenu(
+                                                    initialSelection:
+                                                        selectedDifficultyIndex,
+                                                    onSelected: (int? value) {
+                                                      setState(() {
+                                                        selectedDifficultyIndex =
+                                                            value;
+                                                      });
+                                                      try {
+                                                        _performSearch();
+                                                      } catch (e) {
+                                                        ScaffoldMessenger.of(
+                                                          context,
+                                                        ).showSnackBar(
+                                                          SnackBar(
+                                                            content: Text(
+                                                              '搜索失败，可能是数据丢失',
+                                                            ),
+                                                          ),
+                                                        );
+                                                      }
+                                                    },
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: buildIfDeleteDropdownMenu(
+                                                initialSelection:
+                                                    selectedDeleteIndex,
+                                                onSelected: (int? value) {
+                                                  setState(() {
+                                                    selectedDeleteIndex = value;
+                                                  });
+                                                  try {
+                                                    _performSearch();
+                                                  } catch (e) {
+                                                    ScaffoldMessenger.of(
+                                                      context,
+                                                    ).showSnackBar(
+                                                      SnackBar(
+                                                        content: Text(
+                                                          '搜索失败，可能是数据丢失',
+                                                        ),
+                                                      ),
+                                                    );
+                                                  }
+                                                },
+                                              ),
+                                            ),
+                                            Expanded(
+                                              child: buildIfLockDropdownMenu(
+                                                initialSelection:
+                                                    selectedLockedIndex,
+                                                onSelected: (int? value) {
+                                                  setState(() {
+                                                    selectedLockedIndex = value;
+                                                  });
+                                                  try {
+                                                    _performSearch();
+                                                  } catch (e) {
+                                                    ScaffoldMessenger.of(
+                                                      context,
+                                                    ).showSnackBar(
+                                                      SnackBar(
+                                                        content: Text(
+                                                          '搜索失败，可能是数据丢失',
+                                                        ),
+                                                      ),
+                                                    );
+                                                  }
+                                                },
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ],
                                     )

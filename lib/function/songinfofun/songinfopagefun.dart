@@ -1,48 +1,769 @@
-import 'dart:developer';
 import 'dart:convert';
+import 'dart:developer';
+
 import 'package:chusearchsong_flutter/function/toolsfun/searchcollectiblespagefun.dart';
 import 'package:chusearchsong_flutter/function/writeandreadfun.dart';
 import 'package:chusearchsong_flutter/pages/songinfopages/songratepage.dart';
 import 'package:chusearchsong_flutter/pages/toolspages/tools/ratingcalculatorpage.dart';
 import 'package:flutter/material.dart';
 import 'package:marquee/marquee.dart';
+
+import '../../pages/songinfopages/chartviewpage.dart';
+import '../../pages/songinfopages/rankinglistpage.dart';
+import '../../pages/songinfopages/scorehistorypage.dart';
+import '../../pages/toolspages/tools/faulttoterantcomputationpage.dart';
 import '../commonfun.dart';
 import '../request.dart';
-import '../../pages/toolspages/tools/faulttoterantcomputationpage.dart';
-import '../../pages/songinfopages/scorehistorypage.dart';
-import '../../pages/songinfopages/rankinglistpage.dart';
-import '../../pages/songinfopages/chartviewpage.dart';
 
-List<Widget> returnDiffTabBar({required Map song}) {
-  List<Widget> result = [];
-  List diff = song['difficulties'];
-  for (var i in diff) {
-    switch (i['difficulty']) {
-      case 0:
-        result.add(const Text('BAS', style: TextStyle(color: Colors.green)));
-        break;
-      case 1:
-        result.add(const Text('ADV', style: TextStyle(color: Colors.orange)));
-        break;
-      case 2:
-        result.add(const Text('EXP', style: TextStyle(color: Colors.red)));
-        break;
-      case 3:
-        result.add(const Text('MAS', style: TextStyle(color: Colors.purple)));
-        break;
-      case 4:
-        result.add(const Text('ULT'));
-        break;
-      case 5:
-        result.add(
-          const Text('World\'s End', style: TextStyle(color: Colors.pink)),
-        );
-        break;
-      default:
-        result.add(const Text('Unknown'));
-    }
+// ---------------------------------------------------------------------------
+// 设计层：颜色、圆角与基础组件
+// ---------------------------------------------------------------------------
+
+/// 卡片统一圆角。
+const double songInfoRadius = 20;
+
+/// 各难度的强调色，浅色与深色主题下都保持可读。
+Color songInfoDifficultyColor(int? difficulty) {
+  switch (difficulty) {
+    case 0:
+      return const Color(0xFF43A047);
+    case 1:
+      return const Color(0xFFFB8C00);
+    case 2:
+      return const Color(0xFFE53935);
+    case 3:
+      return const Color(0xFFAB47BC);
+    case 4:
+      return const Color.fromARGB(255, 104, 104, 104);
+    case 5:
+      return const Color(0xFFEC407A);
+    default:
+      return const Color(0xFF78909C);
   }
-  return result;
+}
+
+/// 难度的短标签。
+String songInfoDifficultyLabel(int? difficulty) {
+  switch (difficulty) {
+    case 0:
+      return 'BASIC';
+    case 1:
+      return 'ADVANCED';
+    case 2:
+      return 'EXPERT';
+    case 3:
+      return 'MASTER';
+    case 4:
+      return 'ULTIMA';
+    case 5:
+      return "WORLD'S END";
+    default:
+      return 'UNKNOWN';
+  }
+}
+
+/// 分区卡片：统一圆角、细描边、柔和投影与可选染色。
+Widget songInfoSectionCard(
+  BuildContext context, {
+  required Widget child,
+  Color? tint,
+  EdgeInsetsGeometry margin = const EdgeInsets.fromLTRB(12, 6, 12, 6),
+  EdgeInsetsGeometry padding = const EdgeInsets.fromLTRB(14, 13, 14, 14),
+}) {
+  final ColorScheme cs = Theme.of(context).colorScheme;
+  final Color base = cs.surfaceContainerLow;
+  final Color surface = tint == null
+      ? base
+      : Color.alphaBlend(tint.withValues(alpha: 0.14), base);
+  return Padding(
+    padding: margin,
+    child: Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(songInfoRadius),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.45)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: child,
+    ),
+  );
+}
+
+/// 分区标题：图标胶囊 + 标题 + 可选尾部内容。
+Widget songInfoSectionHeader(
+  BuildContext context, {
+  required IconData icon,
+  required String title,
+  Widget? trailing,
+  EdgeInsetsGeometry padding = const EdgeInsets.only(bottom: 10),
+}) {
+  final ColorScheme cs = Theme.of(context).colorScheme;
+  return Padding(
+    padding: padding,
+    child: Row(
+      children: [
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: cs.primary.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, size: 16, color: cs.primary),
+        ),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 15.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.2,
+              color: cs.onSurface,
+            ),
+          ),
+        ),
+        ?trailing,
+      ],
+    ),
+  );
+}
+
+/// 键值行：图标 + 标签 + 值，长按可复制。
+Widget songInfoInfoRow(
+  BuildContext context, {
+  required IconData icon,
+  required String label,
+  required String value,
+  VoidCallback? onLongPress,
+  double labelWidth = 92,
+}) {
+  final ColorScheme cs = Theme.of(context).colorScheme;
+  return InkWell(
+    onLongPress: onLongPress,
+    borderRadius: BorderRadius.circular(10),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(icon, size: 16, color: cs.primary),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: labelWidth,
+            child: Text(
+              label,
+              style: TextStyle(fontSize: 13.5, color: cs.onSurfaceVariant),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: cs.onSurface,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// 大号数字展示块，用于 Score 与定数。
+Widget songInfoStatBlock(
+  BuildContext context, {
+  required String label,
+  required String value,
+  Color? accent,
+  double fontSize = 40,
+}) {
+  final ColorScheme cs = Theme.of(context).colorScheme;
+  final Color color = accent ?? cs.primary;
+  return Container(
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.09),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: color.withValues(alpha: 0.18)),
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 1.2,
+            color: cs.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: fontSize,
+            fontWeight: FontWeight.w800,
+            height: 1.05,
+            color: color,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// 空状态提示。
+Widget songInfoEmptyHint(BuildContext context, String text) {
+  final ColorScheme cs = Theme.of(context).colorScheme;
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.inbox_outlined, size: 15, color: cs.onSurfaceVariant),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            text,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// 加载中提示。
+Widget songInfoLoadingHint(BuildContext context, String text) {
+  final ColorScheme cs = Theme.of(context).colorScheme;
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 6),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        SizedBox(
+          width: 13,
+          height: 13,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: cs.primary.withValues(alpha: 0.7),
+          ),
+        ),
+        const SizedBox(width: 9),
+        Flexible(
+          child: Text(
+            text,
+            style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// 单个别名/收藏品胶囊。
+Widget songInfoPill(
+  BuildContext context, {
+  required String text,
+  Color? color,
+  VoidCallback? onLongPress,
+}) {
+  final ColorScheme cs = Theme.of(context).colorScheme;
+  final Color accent = color ?? cs.primary;
+  return InkWell(
+    onLongPress: onLongPress,
+    borderRadius: BorderRadius.circular(20),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: accent.withValues(alpha: 0.35)),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: cs.onSurface,
+        ),
+      ),
+    ),
+  );
+}
+
+/// 标签分区：标题 + 居中排列的胶囊。
+Widget songInfoTagSection(
+  BuildContext context, {
+  required IconData icon,
+  required String title,
+  required List<Widget> children,
+}) {
+  return songInfoSectionCard(
+    context,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        songInfoSectionHeader(context, icon: icon, title: title),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: children,
+        ),
+      ],
+    ),
+  );
+}
+
+/// 一个「图标 + 标签 + 值」的小指标。
+class SongInfoMetric {
+  final IconData icon;
+  final String label;
+  final String value;
+
+  const SongInfoMetric(this.icon, this.label, this.value);
+}
+
+Widget _metricTile(BuildContext context, SongInfoMetric metric) {
+  final ColorScheme cs = Theme.of(context).colorScheme;
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+    decoration: BoxDecoration(
+      color: cs.surfaceContainerHighest.withValues(alpha: 0.55),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(metric.icon, size: 13, color: cs.primary),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                metric.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        Text(
+          metric.value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: cs.onSurface,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// 两列排列的指标网格。
+Widget songInfoMetricGrid(BuildContext context, List<SongInfoMetric> metrics) {
+  final List<Widget> rows = [];
+  for (var i = 0; i < metrics.length; i += 2) {
+    rows.add(
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(
+          children: [
+            Expanded(child: _metricTile(context, metrics[i])),
+            const SizedBox(width: 8),
+            Expanded(
+              child: i + 1 < metrics.length
+                  ? _metricTile(context, metrics[i + 1])
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  return Column(mainAxisSize: MainAxisSize.min, children: rows);
+}
+
+/// 一个操作项。
+class SongInfoAction {
+  final IconData icon;
+  final String label;
+  final bool primary;
+
+  const SongInfoAction({
+    required this.icon,
+    required this.label,
+    this.primary = false,
+  });
+}
+
+/// 图标在上、文字在下的操作磁贴行。
+Widget songInfoActionBar(
+  BuildContext context,
+  List<SongInfoAction> actions,
+  void Function(int index) onTap,
+) {
+  final ColorScheme cs = Theme.of(context).colorScheme;
+  final List<Widget> tiles = [];
+  for (var i = 0; i < actions.length; i++) {
+    final SongInfoAction action = actions[i];
+    void handler() => onTap(i);
+    if (i > 0) tiles.add(const SizedBox(width: 10));
+    tiles.add(
+      Expanded(
+        child: InkWell(
+          onTap: handler,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+            decoration: BoxDecoration(
+              color: action.primary
+                  ? cs.primary.withValues(alpha: 0.12)
+                  : cs.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: action.primary
+                    ? cs.primary.withValues(alpha: 0.35)
+                    : cs.outlineVariant.withValues(alpha: 0.45),
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  action.icon,
+                  size: 20,
+                  color: action.primary ? cs.primary : cs.onSurfaceVariant,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  action.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: action.primary ? cs.primary : cs.onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+    child: Row(children: tiles),
+  );
+}
+
+/// 等宽排列的按钮行。
+Widget songInfoButtonRow(
+  BuildContext context,
+  List<SongInfoAction> actions,
+  void Function(int index) onTap,
+) {
+  final List<Widget> children = [];
+  for (var i = 0; i < actions.length; i++) {
+    final SongInfoAction action = actions[i];
+    void handler() => onTap(i);
+    final ButtonStyle style = ButtonStyle(
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(vertical: 11, horizontal: 8),
+      ),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      textStyle: const WidgetStatePropertyAll(
+        TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      ),
+    );
+    if (i > 0) children.add(const SizedBox(width: 8));
+    children.add(
+      Expanded(
+        child: action.primary
+            ? FilledButton.tonalIcon(
+                onPressed: handler,
+                style: style,
+                icon: Icon(action.icon, size: 17),
+                label: Text(action.label, maxLines: 1),
+              )
+            : OutlinedButton.icon(
+                onPressed: handler,
+                style: style,
+                icon: Icon(action.icon, size: 17),
+                label: Text(action.label, maxLines: 1),
+              ),
+      ),
+    );
+  }
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
+    child: Row(children: children),
+  );
+}
+
+class _NoteSegment {
+  final String label;
+  final int count;
+  final Color color;
+
+  const _NoteSegment(this.label, this.count, this.color);
+}
+
+List<_NoteSegment> _noteSegments(Map notes, Color accent) {
+  int read(String key) {
+    final dynamic value = notes[key];
+    return value is num ? value.toInt() : 0;
+  }
+
+  return [
+    _NoteSegment('TAP', read('tap'), accent),
+    _NoteSegment('HOLD', read('hold'), const Color(0xFF26A69A)),
+    _NoteSegment('SLIDE', read('slide'), const Color(0xFF7E57C2)),
+    _NoteSegment('AIR', read('air'), const Color(0xFF42A5F5)),
+    _NoteSegment('FLICK', read('flick'), const Color(0xFFEC407A)),
+  ];
+}
+
+/// 物量构成：总物量 + 比例条 + 图例。
+Widget songInfoNoteBar(
+  BuildContext context, {
+  required Object? notes,
+  required Color accent,
+}) {
+  final ColorScheme cs = Theme.of(context).colorScheme;
+  if (notes is! Map) {
+    return songInfoEmptyHint(context, '暂无物量数据');
+  }
+  final List<_NoteSegment> segments = _noteSegments(
+    notes,
+    accent,
+  ).where((segment) => segment.count > 0).toList();
+  final int sum = segments.fold(0, (value, segment) => value + segment.count);
+  if (sum <= 0) {
+    return songInfoEmptyHint(context, '暂无物量数据');
+  }
+  final dynamic rawTotal = notes['total'];
+  final String total = rawTotal is num ? '${rawTotal.toInt()}' : '$sum';
+
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        children: [
+          Icon(Icons.analytics_outlined, size: 14, color: cs.onSurfaceVariant),
+          const SizedBox(width: 5),
+          Text(
+            '物量构成',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: cs.onSurfaceVariant,
+            ),
+          ),
+          const Spacer(),
+          Text(
+            total,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: cs.onSurface,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: SizedBox(
+          height: 10,
+          child: Row(
+            children: [
+              for (final segment in segments)
+                Expanded(
+                  flex: segment.count,
+                  child: ColoredBox(color: segment.color),
+                ),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 10,
+        runSpacing: 6,
+        children: [
+          for (final segment in segments)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: segment.color,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  '${segment.label} ${segment.count}',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onSurfaceVariant,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    ],
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 数据层：成绩、谱面、其余信息、别名、关联收藏品
+// ---------------------------------------------------------------------------
+
+Widget _rankBadge(BuildContext context, String rank) {
+  final ColorScheme cs = Theme.of(context).colorScheme;
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    decoration: BoxDecoration(
+      color: cs.primary,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Text(
+      rank,
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 0.6,
+        color: cs.onPrimary,
+      ),
+    ),
+  );
+}
+
+Widget _levelBadge(BuildContext context, Color accent, String level) {
+  if (level.isEmpty) return const SizedBox.shrink();
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+    decoration: BoxDecoration(
+      color: accent.withValues(alpha: 0.16),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: accent.withValues(alpha: 0.5)),
+    ),
+    child: Text(
+      level,
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w800,
+        color: accent,
+      ),
+    ),
+  );
+}
+
+/// 最佳成绩卡片，长按进入成绩历史。
+Widget _scoreCard(
+  BuildContext context, {
+  required Map entry,
+  required int songid,
+  required int diffindex,
+  required Color tint,
+}) {
+  final ColorScheme cs = Theme.of(context).colorScheme;
+  final String rank = '${entry['rank']}'.replaceFirst('p', '+').toUpperCase();
+  return InkWell(
+    onLongPress: () => Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) =>
+            ScoreHistoryPage(songid: songid, diffindex: diffindex),
+      ),
+    ),
+    borderRadius: BorderRadius.circular(songInfoRadius),
+    child: songInfoSectionCard(
+      context,
+      tint: tint,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          songInfoSectionHeader(
+            context,
+            icon: Icons.emoji_events_outlined,
+            title: '最佳成绩',
+            trailing: _rankBadge(context, rank),
+          ),
+          songInfoStatBlock(
+            context,
+            label: 'SCORE',
+            value: '${entry['score']}',
+          ),
+          const SizedBox(height: 12),
+          songInfoMetricGrid(context, [
+            SongInfoMetric(Icons.trending_up, 'Rating', '${entry['rating']}'),
+            SongInfoMetric(Icons.bolt, 'Over Power', '${entry['over_power']}'),
+            SongInfoMetric(
+              Icons.check_circle_outline,
+              'Clear',
+              '${entry['clear']}',
+            ),
+            SongInfoMetric(
+              Icons.auto_awesome,
+              'Full Combo',
+              '${entry['full_combo']}',
+            ),
+            SongInfoMetric(Icons.link, 'Full Chain', '${entry['full_chain']}'),
+          ]),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              '长按查看成绩历史',
+              style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 Future<Widget> returnscore({
@@ -51,848 +772,619 @@ Future<Widget> returnscore({
   required Color corlor,
   required BuildContext context,
 }) async {
-  //加载成绩
-  Widget result = const Text('无成绩');
   try {
-    List allscore = SongDataStore.instance.playerAllScore;
-
-    // print(i);
-    if (!context.mounted) return result;
-    for (var j in allscore) {
-      // print('${j['id']},$song');
-      if (j['id'] == song) {
-        // print('${j['id']},$song');
-        if (j['level_index'] == i) {
-          result = InkWell(
-            onLongPress: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (builder) =>
-                    ScoreHistoryPage(songid: song, diffindex: i),
-              ),
-            ),
-            child: Padding(
-              padding: EdgeInsetsGeometry.all(10),
-              child: Card(
-                color: corlor,
-                child: Padding(
-                  padding: EdgeInsetsGeometry.all(8),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.star),
-                          Text(
-                            '最佳成绩',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text.rich(
-                              TextSpan(
-                                text: 'Score\n',
-                                children: [
-                                  TextSpan(
-                                    text: '${j['score']}',
-                                    style: TextStyle(
-                                      fontSize: 35,
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onPrimary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 15),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const Divider(),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.trending_up,
-                            size: 18,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          SizedBox(width: 4),
-                          SizedBox(
-                            width: 125,
-                            child: const Text(
-                              'Rating：',
-                              style: TextStyle(fontSize: 15),
-                            ),
-                          ),
-                          SizedBox(width: 50),
-                          Expanded(
-                            child: Text(
-                              '${j['rating']}',
-                              style: const TextStyle(fontSize: 15),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const Divider(),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.bolt,
-                            size: 18,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          SizedBox(width: 4),
-                          SizedBox(
-                            width: 125,
-                            child: const Text(
-                              'Over_power：',
-                              style: TextStyle(fontSize: 15),
-                            ),
-                          ),
-                          SizedBox(width: 50),
-                          Expanded(
-                            child: Text(
-                              '${j['over_power']}',
-                              style: const TextStyle(fontSize: 15),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const Divider(),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.check_circle,
-                            size: 18,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          SizedBox(width: 4),
-                          SizedBox(
-                            width: 125,
-                            child: const Text(
-                              'Clear：',
-                              style: TextStyle(fontSize: 15),
-                            ),
-                          ),
-                          SizedBox(width: 50),
-                          Expanded(
-                            child: Text(
-                              '${j['clear']}',
-                              style: const TextStyle(fontSize: 15),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const Divider(),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.auto_awesome,
-                            size: 18,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          SizedBox(width: 4),
-                          SizedBox(
-                            width: 125,
-                            child: const Text(
-                              'Full Combo：',
-                              style: TextStyle(fontSize: 15),
-                            ),
-                          ),
-                          SizedBox(width: 50),
-                          Expanded(
-                            child: Text(
-                              '${j['full_combo']}',
-                              style: const TextStyle(fontSize: 15),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const Divider(),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.link,
-                            size: 18,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          SizedBox(width: 4),
-                          SizedBox(
-                            width: 125,
-                            child: const Text(
-                              'Full Chain：',
-                              style: TextStyle(fontSize: 15),
-                            ),
-                          ),
-                          SizedBox(width: 50),
-                          Expanded(
-                            child: Text(
-                              '${j['full_chain']}',
-                              style: const TextStyle(fontSize: 15),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const Divider(),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.military_tech,
-                            size: 18,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          SizedBox(width: 4),
-                          SizedBox(
-                            width: 125,
-                            child: const Text(
-                              'Rank：',
-                              style: TextStyle(fontSize: 15),
-                            ),
-                          ),
-                          SizedBox(width: 50),
-                          Expanded(
-                            child: Text(
-                              (j['rank'] as String)
-                                  .replaceFirst('p', '+')
-                                  .toUpperCase(),
-                              style: const TextStyle(fontSize: 15),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        }
-      }
+    final List allscore = SongDataStore.instance.playerAllScore;
+    Map? matched;
+    for (final entry in allscore) {
+      if (entry is! Map) continue;
+      if (entry['id'] != song) continue;
+      if (entry['level_index'] != i) continue;
+      matched = entry;
     }
-    return result;
+    if (matched == null) return songInfoEmptyHint(context, '暂无该难度的成绩');
+    if (!context.mounted) return songInfoEmptyHint(context, '暂无该难度的成绩');
+    return _scoreCard(
+      context,
+      entry: matched,
+      songid: song,
+      diffindex: i,
+      tint: corlor,
+    );
   } catch (e) {
-    return result;
+    log('$e', name: 'songinfopagefun.dart', level: 1000);
+    return songInfoEmptyHint(context, '成绩解析失败');
   }
 }
 
+Widget _noteDesignerRow(BuildContext context, dynamic diff) {
+  final ColorScheme cs = Theme.of(context).colorScheme;
+  final String designer = '${diff is Map ? diff['note_designer'] : ''}';
+  return Align(
+    alignment: Alignment.centerLeft,
+    child: InkWell(
+      onLongPress: () => copytext(text: designer, context: context),
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Text.rich(
+          TextSpan(
+            text: '谱师  ',
+            style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
+            children: [
+              TextSpan(
+                text: designer,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: cs.onSurface,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+Widget _difficultyPanel(
+  BuildContext context, {
+  required Map<String, dynamic> song,
+  required dynamic diff,
+  required int index,
+  required int difficulty,
+  required Color color,
+  required Widget score,
+  String? error,
+}) {
+  final Color diffColor = songInfoDifficultyColor(difficulty);
+  final dynamic levelValue = diff is Map ? diff['level_value'] : null;
+  final String level = diff is Map ? '${diff['level'] ?? ''}' : '';
+  final bool hasChart = error == null;
+
+  final List<Widget> blocks = [];
+
+  if (hasChart) {
+    blocks.add(
+      InkWell(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) =>
+                ChartViewPage(songid: song['id'], diffindex: difficulty),
+          ),
+        ),
+        onLongPress: () {
+          final dynamic notes = diff is Map ? diff['notes'] : null;
+          final dynamic totaltap = notes is Map ? notes['total'] : null;
+          if (totaltap is! num) return;
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) =>
+                  FaulttoterantcomputationPage(totaltap: totaltap.toInt()),
+            ),
+          );
+        },
+        borderRadius: BorderRadius.circular(songInfoRadius),
+        child: songInfoSectionCard(
+          context,
+          tint: color,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              songInfoSectionHeader(
+                context,
+                icon: Icons.queue_music,
+                title: '谱面信息',
+                trailing: _levelBadge(context, diffColor, level),
+              ),
+              _noteDesignerRow(context, diff),
+              const SizedBox(height: 10),
+              InkWell(
+                onTap: levelValue is num
+                    ? () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              RatingCalculator(count: levelValue.toDouble()),
+                        ),
+                      )
+                    : null,
+                borderRadius: BorderRadius.circular(16),
+                child: songInfoStatBlock(
+                  context,
+                  label: '定数 · 点击计算 Rating',
+                  value: levelValue is num ? '$levelValue' : '--',
+                  accent: diffColor,
+                ),
+              ),
+              const SizedBox(height: 12),
+              songInfoNoteBar(
+                context,
+                notes: diff is Map ? diff['notes'] : null,
+                accent: diffColor,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  } else {
+    blocks.add(
+      songInfoSectionCard(
+        context,
+        tint: color,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            songInfoSectionHeader(
+              context,
+              icon: Icons.error_outline,
+              title: '谱面信息获取失败',
+            ),
+            songInfoEmptyHint(context, error),
+          ],
+        ),
+      ),
+    );
+  }
+
+  blocks.add(score);
+  blocks.add(
+    songInfoButtonRow(
+      context,
+      [
+        const SongInfoAction(
+          icon: Icons.leaderboard_outlined,
+          label: '排行榜',
+          primary: true,
+        ),
+        // hasChart
+        //     ? const SongInfoAction(icon: Icons.timeline, label: '历史定数')
+        //     : const SongInfoAction(
+        //         icon: Icons.local_fire_department,
+        //         label: '鸟率',
+        //       ),
+      ],
+      (i) {
+        if (i == 0) {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) =>
+                  RankingListPage(songid: song['id'], levelindex: index),
+            ),
+          );
+          return;
+        }
+        if (hasChart) {
+          showDialog(
+            context: context,
+            builder: (context) => HistoricalConstDialog(
+              songid: song['id'],
+              diffindex: difficulty,
+              currentLevel: level,
+              currentValue: levelValue is num ? levelValue : null,
+            ),
+          );
+        } else {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) =>
+                  Songratepage(songid: song['id'], index: index),
+            ),
+          );
+        }
+      },
+    ),
+  );
+
+  return Column(mainAxisSize: MainAxisSize.min, children: blocks);
+}
+
+/// 为每个难度生成一整块内容（谱面信息 + 成绩 + 操作）。
 Future<List<Widget>> returnDiffTabBarView({
   required Map<String, dynamic> songbasedata,
   required Color color,
   required BuildContext context,
 }) async {
-  List<Widget> result = [];
+  final List<Widget> panels = [];
   try {
-    Map<String, dynamic> songInfo = await requestSongInfo(
-      id: songbasedata['id'],
-    );
-    List diffs = songInfo['difficulties'];
-    //添加谱面信息
-    if (!context.mounted) return result;
+    final Map<String, dynamic> songInfo = songbasedata;
+    // await requestSongInfo(
+    //   id: songbasedata['id'],
+    // );
+    final dynamic rawDiffs = songInfo['difficulties'];
+    final List diffs = rawDiffs is List ? rawDiffs : const [];
     for (var i = 0; i < diffs.length; i++) {
-      var song2 = diffs[i];
-      List<Widget> result2 = [];
-      result2.add(
-        InkWell(
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => ChartViewPage(
-                songid: songbasedata['id'],
-                diffindex: song2['difficulty'],
-              ),
-            ),
-          ),
-          onLongPress: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => FaulttoterantcomputationPage(
-                totaltap: song2['notes']['total'],
-              ),
-            ),
-          ),
-          child: Padding(
-            padding: EdgeInsetsGeometry.all(10),
-            child: Card(
-              color: color,
-              child: Padding(
-                padding: EdgeInsetsGeometry.all(8),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.queue_music),
-                        Text(
-                          '谱面信息',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                    InkWell(
-                      onLongPress: () => copytext(
-                        text: song2['note_designer'].toString(),
-                        context: context,
-                      ),
-                      child: Text(
-                        '谱师:       ${song2['note_designer']}',
-                        textAlign: TextAlign.start,
-                      ),
-                    ),
-                    const Divider(),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (context) => RatingCalculator(
-                                  count: song2['level_value'].toDouble(),
-                                ),
-                              ),
-                            ),
-                            child: Text.rich(
-                              TextSpan(
-                                text: '定数\n',
-                                children: [
-                                  TextSpan(
-                                    text: '${song2['level_value']}',
-                                    style: TextStyle(
-                                      fontSize: 35,
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onPrimary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 15),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Divider(),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        _noteWidget(
-                          context: context,
-                          song2: song2,
-                          notetype: 'total',
-                        ),
-                        _noteWidget(
-                          context: context,
-                          song2: song2,
-                          notetype: 'tap',
-                        ),
-                        _noteWidget(
-                          context: context,
-                          song2: song2,
-                          notetype: 'hold',
-                        ),
-                        _noteWidget(
-                          context: context,
-                          song2: song2,
-                          notetype: 'slide',
-                        ),
-                        _noteWidget(
-                          context: context,
-                          song2: song2,
-                          notetype: 'air',
-                        ),
-                        _noteWidget(
-                          context: context,
-                          song2: song2,
-                          notetype: 'flick',
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+      if (!context.mounted) return panels;
+      final dynamic diff = diffs[i];
+      final int difficulty = diff is Map && diff['difficulty'] is num
+          ? (diff['difficulty'] as num).toInt()
+          : -1;
+      final Widget score = await returnscore(
+        song: songbasedata['id'],
+        i: i,
+        corlor: color,
+        context: context,
+      );
+      if (!context.mounted) return panels;
+      panels.add(
+        _difficultyPanel(
+          context,
+          song: songbasedata,
+          diff: diff,
+          index: i,
+          difficulty: difficulty,
+          color: color,
+          score: score,
         ),
       );
-      if (!context.mounted) {
-        result.add(Column(children: result2));
-        return result;
-      }
-      //添加成绩信息
-      result2.insert(
-        0,
-        await returnscore(
-          song: songbasedata['id'],
-          i: i,
-          corlor: color,
-          context: context,
-        ),
-      );
-      //排行榜按钮
-      if (!context.mounted) {
-        result.add(Column(children: result2));
-        return result;
-      }
-      result2.insert(
-        0,
-        Row(
-          children: [
-            Expanded(
-              child: TextButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (builder) => RankingListPage(
-                        songid: songbasedata['id'],
-                        levelindex: i,
-                      ),
-                    ),
-                  );
-                },
-                child: Text(
-                  '查看排行榜',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                ),
-              ),
-            ),
-            // Expanded(
-            //   child: TextButton(
-            //     onPressed: () {
-            //       Navigator.push(
-            //         context,
-            //         MaterialPageRoute(
-            //           builder: (builder) =>
-            //               Songratepage(songid: songbasedata['id'], index: i),
-            //         ),
-            //       );
-            //     },
-            //     child: Text(
-            //       '查看Chunirec鸟率',
-            //       style: TextStyle(
-            //         color: Theme.of(context).colorScheme.onSurface,
-            //       ),
-            //     ),
-            //   ),
-            // ),
-          ],
-        ),
-      );
-      result2.insert(
-        0,
-        Row(
-          children: [
-            Expanded(
-              child: TextButton(
-                onPressed: () {
-                  final levelValue = song2['level_value'];
-                  showDialog(
-                    context: context,
-                    builder: (dialogContext) => HistoricalConstDialog(
-                      songid: songbasedata['id'],
-                      diffindex: song2['difficulty'],
-                      currentLevel: '${song2['level'] ?? ''}',
-                      currentValue: levelValue is num ? levelValue : null,
-                    ),
-                  );
-                },
-                child: Text(
-                  '查看历史定数',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-      result.add(Column(children: result2));
     }
-  } catch (e, strack) {
-    int length = songbasedata['difficulties'].length;
-    for (var i = 0; i < length; i++) {
-      List<Widget> result2 = [];
-      result2.add(
-        Row(children: [Expanded(child: Text('获取谱面信息失败,$e\n $strack'))]),
+    return panels;
+  } catch (e, stack) {
+    log('$e\n$stack', name: 'songinfopagefun.dart', level: 1000);
+    final dynamic rawDiffs = songbasedata['difficulties'];
+    final List diffs = rawDiffs is List ? rawDiffs : const [];
+    for (var i = 0; i < diffs.length; i++) {
+      if (!context.mounted) return panels;
+      final dynamic diff = diffs[i];
+      final int difficulty = diff is Map && diff['difficulty'] is num
+          ? (diff['difficulty'] as num).toInt()
+          : -1;
+      final Widget score = await returnscore(
+        song: songbasedata['id'],
+        i: i,
+        corlor: color,
+        context: context,
       );
-      if (!context.mounted) {
-        result.add(Column(children: result2));
-        return result;
-      }
-      result2.insert(
-        0,
-        await returnscore(
-          song: songbasedata['id'],
-          i: i,
-          corlor: color,
-          context: context,
+      if (!context.mounted) return panels;
+      panels.add(
+        _difficultyPanel(
+          context,
+          song: songbasedata,
+          diff: diff,
+          index: i,
+          difficulty: difficulty,
+          color: color,
+          score: score,
+          error: '$e',
         ),
       );
-      if (!context.mounted) {
-        result.add(Column(children: result2));
-        return result;
-      }
-      result2.insert(
-        0,
-        Row(
-          children: [
-            Expanded(
-              child: TextButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (builder) => RankingListPage(
-                        songid: songbasedata['id'],
-                        levelindex: i,
-                      ),
-                    ),
-                  );
-                },
-                child: Text(
-                  '查看排行榜',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                ),
-              ),
-            ),
-            Expanded(
-              child: TextButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (builder) =>
-                          Songratepage(songid: songbasedata['id'], index: i),
-                    ),
-                  );
-                },
-                child: Text(
-                  '查看Chunirec鸟率',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-      result.add(Column(children: result2));
     }
-    log('$e', name: 'songinfopagefun.dart', level: 1000);
-    return result;
+    return panels;
   }
-
-  return result;
 }
 
+/// 曲目资料的键值行（不含标题，由页面统一组织）。
 Future<List<Widget>> returnSongInformation({
-  required int songid,
+  required Map<String, dynamic> songbasedata,
   required BuildContext context,
-  required Color color,
 }) async {
+  final List<Widget> rows = [];
   try {
-    List<Widget> information = [];
-    Map<String, dynamic> songInfo = {};
-    songInfo = await requestSongInfo(id: songid);
-    if (songInfo.isNotEmpty) {
-      if (songInfo.keys.contains('map')) {
-        information.add(const Divider());
-        information.add(
-          InkWell(
-            onLongPress: () =>
-                copytext(text: songInfo['map'], context: context),
-            child: Row(
-              children: [
-                Icon(Icons.map, size: 18, color: color),
-                SizedBox(width: 4),
-                SizedBox(
-                  width: 100,
-                  child: const Text('所属地图: ', style: TextStyle(fontSize: 15)),
-                ),
-                SizedBox(width: 50),
-                Expanded(
-                  child: Text(
-                    songInfo['map'],
-                    style: const TextStyle(fontSize: 15),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      }
-      if (songInfo.keys.contains('locked')) {
-        late String iflock;
-        late IconData lockicon;
-        if (songInfo['locked'] == true) {
-          iflock = '需解锁';
-          lockicon = Icons.lock;
-        } else {
-          iflock = '无需解锁';
-          lockicon = Icons.lock_open;
-        }
-        information.add(const Divider());
-        information.add(
-          Row(
-            children: [
-              Icon(lockicon, size: 18, color: color),
-              SizedBox(width: 4),
-              SizedBox(
-                width: 100,
-                child: const Text('是否需要解锁: ', style: TextStyle(fontSize: 15)),
-              ),
-              SizedBox(width: 50),
-              Expanded(
-                child: Text(iflock, style: const TextStyle(fontSize: 15)),
-              ),
-            ],
-          ),
-        );
-      }
-      if (songInfo.keys.contains('rights')) {
-        information.add(const Divider());
-        information.add(
-          InkWell(
-            onLongPress: () =>
-                copytext(text: songInfo['rights'], context: context),
-            child: Row(
-              children: [
-                Icon(Icons.copyright, size: 18, color: color),
-                SizedBox(width: 4),
-                SizedBox(
-                  width: 80,
-                  child: const Text('版权: ', style: TextStyle(fontSize: 15)),
-                ),
-                SizedBox(width: 50),
-                Expanded(
-                  child: Text(
-                    '${songInfo['rights']}',
-                    style: const TextStyle(fontSize: 15),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      }
-      if (information.isEmpty) {
-        information.add(Text('无'));
-      }
-      information.insert(0, SizedBox(height: 10));
-      information.insert(
-        0,
-        Row(
-          children: [
-            Text(
-              '其余信息',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-          ],
+    final Map<String, dynamic> songInfo = songbasedata;
+    // await requestSongInfo(id: songid);
+    if (!context.mounted) return rows;
+    if (songInfo.isEmpty) {
+      return [songInfoEmptyHint(context, '获取其余信息失败')];
+    }
+
+    if (songInfo['map'] != null) {
+      final String map = '${songInfo['map']}';
+      rows.add(
+        songInfoInfoRow(
+          context,
+          icon: Icons.map_outlined,
+          label: '所属地图',
+          value: map,
+          onLongPress: () => copytext(text: map, context: context),
         ),
       );
-      return information;
-    } else {
-      return [
-        Row(
-          children: [
-            Text(
-              '其余信息',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
-        Text('获取其余信息失败'),
-      ];
     }
-  } catch (e, strack) {
-    log('error $e', name: 'fun.dart', level: 1000);
-    return [
-      Row(
-        children: [
-          Text(
-            '其余信息',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-        ],
-      ),
-      Text('请求失败 $e\n $strack', style: const TextStyle(fontSize: 15)),
-    ];
+    if (songInfo['locked'] != null) {
+      final bool locked = songInfo['locked'] == true;
+      rows.add(
+        songInfoInfoRow(
+          context,
+          icon: locked ? Icons.lock_outline : Icons.lock_open_outlined,
+          label: '需要解锁',
+          value: locked ? '是' : '否',
+        ),
+      );
+    }
+    if (songInfo['rights'] != null) {
+      final String rights = '${songInfo['rights']}';
+      rows.add(
+        songInfoInfoRow(
+          context,
+          icon: Icons.copyright_outlined,
+          label: '版权',
+          value: rights,
+          onLongPress: () => copytext(text: rights, context: context),
+        ),
+      );
+    }
+    if (songInfo['disabled'] != null) {
+      final bool disabled = songInfo['disabled'];
+      rows.add(
+        songInfoInfoRow(
+          context,
+          icon: Icons.delete_outline,
+          label: '是否删除',
+          value: disabled ? '是' : '否',
+        ),
+      );
+    }
+    if (rows.isEmpty) {
+      return [songInfoEmptyHint(context, '暂无其余信息')];
+    }
+    return rows;
+  } catch (e, stack) {
+    log('$e\n$stack', name: 'songinfopagefun.dart', level: 1000);
+    return [songInfoEmptyHint(context, '其余信息请求失败')];
   }
 }
 
-//别名
+/// 别名胶囊列表。
 Future<List<Widget>> returnAlias({
   required int id,
   required BuildContext context,
   required Color color,
 }) async {
-  List<Widget> result = [];
+  final List<Widget> result = [];
   try {
-    Map<String, dynamic> aliasjson = SongDataStore.instance.aliasData;
-    List alias = aliasjson['aliases'];
+    final Map<String, dynamic> aliasjson = SongDataStore.instance.aliasData;
+    final List alias = aliasjson['aliases'] ?? [];
     for (var i in alias) {
-      if (i['song_id'] == id) {
-        List songalias = i['aliases'];
-        for (var j in songalias) {
-          result.add(
-            InkWell(
-              onLongPress: () => copytext(text: j.toString(), context: context),
-              child: Container(
-                padding: EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(15),
-                  border: Border.all(color: color),
-                ),
-                child: Text('$j'),
-              ),
-            ),
-          );
-          // result.add(const Divider());
-        }
+      if (i['song_id'] != id) continue;
+      for (var j in (i['aliases'] ?? [])) {
+        result.add(
+          songInfoPill(
+            context,
+            text: '$j',
+            color: color,
+            onLongPress: () => copytext(text: '$j', context: context),
+          ),
+        );
       }
     }
     if (result.isEmpty) {
-      result.add(Text('无'));
+      return [songInfoEmptyHint(context, '暂无别名')];
     }
-    result.insert(0, SizedBox(height: 10));
-    result.insert(
-      0,
-      Row(
-        children: [
-          Text(
-            '别名',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-        ],
-      ),
-    );
   } catch (e) {
     log('$e', name: 'songinfopagefun.dart', level: 1000);
-    result = [
-      Row(
-        children: [
-          Text(
-            '别名',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-        ],
-      ),
-      Text('获取别名失败'),
-    ];
+    return [songInfoEmptyHint(context, '获取别名失败')];
   }
-
   return result;
 }
 
+/// 关联收藏品部件。
 Future<List<Widget>> returnRelatedCollectibles({
   required int id,
   required BuildContext context,
 }) async {
-  List<Widget> result = [];
+  final List<Widget> result = [];
+  final Widget emptyHint = songInfoEmptyHint(context, '暂无关联收藏品');
   try {
-    String requestresultstr = await requestRelatedCollectibles(id: id);
-    List requestresult = json.decode(requestresultstr);
-    if (requestresult.isEmpty) {
-      result.add(Text('无'));
-    } else {
-      if (!context.mounted) {
-        result = [
-          Row(
-            children: [
-              Text(
-                '关联收藏品',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
-          SizedBox(height: 10),
-          const Divider(),
-          Text('无'),
-        ];
-        return result;
-      }
-      for (var i in requestresult) {
-        List<Widget> result2 = await searchCollectibles(
-          searchtext: i['id'].toString(),
-          context: context,
-          searchtype: i['type'],
-          isSonginfo: true,
-        );
-        // result2.insert(0, const Divider());
-        result.addAll(result2);
-        // log('执行');
-      }
+    final String requestresultstr = await requestRelatedCollectibles(id: id);
+    final List requestresult = json.decode(requestresultstr);
+    if (requestresult.isEmpty) return [emptyHint];
+    for (var i in requestresult) {
+      if (!context.mounted) return result.isEmpty ? [emptyHint] : result;
+      final List<Widget> result2 = await searchCollectibles(
+        searchtext: i['id'].toString(),
+        context: context,
+        searchtype: i['type'],
+        isSonginfo: true,
+      );
+      result.addAll(result2);
     }
-  } catch (e, strack) {
-    result.add(Text('错误 $e\n $strack'));
+  } catch (e) {
+    log('$e', name: 'songinfopagefun.dart', level: 1000);
+    if (!context.mounted) return [emptyHint];
+    return [songInfoEmptyHint(context, '获取关联收藏品失败')];
   }
-  result.insert(0, SizedBox(height: 10));
-  result.insert(
-    0,
-    Row(
-      children: [
-        Text(
-          '关联收藏品',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-      ],
-    ),
-  );
+  if (result.isEmpty) return [emptyHint];
   return result;
 }
 
+/// 难度选择 + 对应成绩区块。
 Future<Widget> returnChartInfoAndSocre({
   required Map<String, dynamic> songbasedata,
   required Color color,
   required BuildContext context,
 }) async {
-  if (!context.mounted) {
-    return const Text('加载失败');
-  }
-  List<Widget> children = await returnDiffTabBarView(
+  final List<Widget> panels = await returnDiffTabBarView(
     songbasedata: songbasedata,
     color: color,
     context: context,
   );
-  Widget result = DefaultTabController(
-    initialIndex: songbasedata['difficulties'].length >= 3 ? 3 : 0,
-    length: songbasedata['difficulties'].length,
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        TabBar(tabs: returnDiffTabBar(song: songbasedata)),
-        SizedBox(height: 700, child: TabBarView(children: children)),
-      ],
-    ),
+  if (!context.mounted) return const SizedBox.shrink();
+  final dynamic rawDiffs = songbasedata['difficulties'];
+  final List difficulties = rawDiffs is List ? rawDiffs : const [];
+  return SongInfoChartSection(
+    difficulties: difficulties,
+    panels: panels,
+    initialIndex: difficulties.length > 3 ? 3 : 0,
   );
-  return result;
 }
 
+/// 难度切换 + 当前难度内容，直接内嵌在外层滚动里，避免嵌套滚动。
+class SongInfoChartSection extends StatefulWidget {
+  final List<dynamic> difficulties;
+  final List<Widget> panels;
+  final int initialIndex;
+
+  const SongInfoChartSection({
+    super.key,
+    required this.difficulties,
+    required this.panels,
+    required this.initialIndex,
+  });
+
+  @override
+  State<SongInfoChartSection> createState() => _SongInfoChartSectionState();
+}
+
+class _SongInfoChartSectionState extends State<SongInfoChartSection> {
+  int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _index = widget.initialIndex;
+  }
+
+  @override
+  void didUpdateWidget(covariant SongInfoChartSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final int count = widget.panels.length;
+    if (count == 0) {
+      _index = 0;
+    } else if (_index >= count) {
+      _index = count - 1;
+    }
+  }
+
+  Widget _chip(BuildContext context, int position, int selected) {
+    final dynamic raw = widget.difficulties[position];
+    final int difficulty = raw is Map && raw['difficulty'] is num
+        ? (raw['difficulty'] as num).toInt()
+        : -1;
+    final String level = raw is Map ? '${raw['level'] ?? ''}' : '';
+    final Color accent = songInfoDifficultyColor(difficulty);
+    final bool isSelected = position == selected;
+
+    return InkWell(
+      onTap: () => setState(() => _index = position),
+      borderRadius: BorderRadius.circular(12),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: isSelected ? accent : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? accent : accent.withValues(alpha: 0.45),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              songInfoDifficultyLabel(difficulty),
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.4,
+                color: isSelected ? Colors.white : accent,
+              ),
+            ),
+            if (level.isNotEmpty) ...[
+              const SizedBox(width: 6),
+              Text(
+                level,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: isSelected
+                      ? Colors.white.withValues(alpha: 0.9)
+                      : accent.withValues(alpha: 0.8),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    final int count = widget.panels.length;
+    if (count == 0) {
+      return songInfoSectionCard(
+        context,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            songInfoSectionHeader(
+              context,
+              icon: Icons.grid_view_rounded,
+              title: '难度与成绩',
+            ),
+            songInfoEmptyHint(context, '暂无谱面数据'),
+          ],
+        ),
+      );
+    }
+    final int selected = _index < 0
+        ? 0
+        : (_index >= count ? count - 1 : _index);
+    final int chipCount = widget.difficulties.length < count
+        ? widget.difficulties.length
+        : count;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        songInfoSectionCard(
+          context,
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              songInfoSectionHeader(
+                context,
+                icon: Icons.grid_view_rounded,
+                title: '难度与成绩',
+                trailing: Text(
+                  '${selected + 1} / $count',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (var i = 0; i < chipCount; i++)
+                      Padding(
+                        padding: EdgeInsets.only(
+                          right: i == chipCount - 1 ? 0 : 8,
+                        ),
+                        child: _chip(context, i, selected),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        widget.panels[selected],
+      ],
+    );
+  }
+}
+
+/// 顶栏标题：内容溢出时自动滚动。
 Widget autoMarqueeText(String text) {
   return LayoutBuilder(
     builder: (context, constraints) {
-      final String titleText = text;
-      final TextStyle titleStyle =
-          Theme.of(context).appBarTheme.titleTextStyle ??
-          const TextStyle(fontWeight: FontWeight.bold);
+      final ColorScheme cs = Theme.of(context).colorScheme;
+      final TextStyle titleStyle = TextStyle(
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+        color: cs.onSurface,
+      );
 
-      // 测量文字实际宽度
       final TextPainter painter = TextPainter(
-        text: TextSpan(text: titleText, style: titleStyle),
+        text: TextSpan(text: text, style: titleStyle),
         maxLines: 1,
         textDirection: TextDirection.ltr,
       )..layout();
@@ -902,15 +1394,16 @@ Widget autoMarqueeText(String text) {
         height: kToolbarHeight,
         child: isOverflow
             ? Marquee(
-                text: titleText,
+                text: text,
                 style: titleStyle,
-                velocity: 40, // 滚动速度
-                blankSpace: 50, // 首尾间隔
+                velocity: 40,
+                blankSpace: 50,
                 pauseAfterRound: const Duration(seconds: 1),
               )
-            : Center(
+            : Align(
+                alignment: Alignment.centerLeft,
                 child: Text(
-                  titleText,
+                  text,
                   style: titleStyle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -921,7 +1414,7 @@ Widget autoMarqueeText(String text) {
   );
 }
 
-/// 展示同一难度谱面在各个历史版本中的定数变化。
+/// 展示同一难度在过去各历史版本中的定数变化。
 class HistoricalConstDialog extends StatefulWidget {
   final int songid;
   final int diffindex;
@@ -992,17 +1485,19 @@ class _HistoricalConstDialogState extends State<HistoricalConstDialog> {
   }
 
   Widget _buildHeader(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final ColorScheme cs = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: cs.primary.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
+        color: cs.primary.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: cs.primary.withValues(alpha: 0.2)),
       ),
       child: Row(
         children: [
-          Icon(Icons.show_chart, size: 16, color: cs.primary),
-          const SizedBox(width: 6),
+          Icon(Icons.show_chart, size: 18, color: cs.primary),
+          const SizedBox(width: 8),
           Text(
             '当前定数',
             style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
@@ -1022,29 +1517,40 @@ class _HistoricalConstDialogState extends State<HistoricalConstDialog> {
   }
 
   Widget _buildVersionRow(BuildContext context, String name, bool isLatest) {
-    final cs = Theme.of(context).colorScheme;
+    final ColorScheme cs = Theme.of(context).colorScheme;
     final data = _versionData[name];
-    final value = data?['level_value'];
-    final level = data?['level']?.toString();
+    final dynamic value = data?['level_value'];
+    final String? level = data?['level']?.toString();
     final num? numValue = value is num ? value : null;
 
     String? delta;
     Color deltaColor = cs.onSurfaceVariant;
     if (numValue != null && widget.currentValue != null) {
-      final diff = numValue - widget.currentValue!;
+      final num diff = numValue - widget.currentValue!;
       if (diff > 0) {
         delta = '↑${_formatConst(diff.abs())}';
-        deltaColor = Colors.green;
+        deltaColor = const Color(0xFF43A047);
       } else if (diff < 0) {
         delta = '↓${_formatConst(diff.abs())}';
-        deltaColor = Colors.red;
+        deltaColor = const Color(0xFFE53935);
       } else {
         delta = '持平';
       }
     }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+    final bool failed = _failedVersions.contains(name);
+    final Color railColor = failed
+        ? cs.error
+        : (numValue == null ? cs.outlineVariant : deltaColor);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(10, 9, 12, 9),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHighest.withValues(alpha: 0.4),
+        borderRadius: BorderRadius.circular(12),
+        border: Border(left: BorderSide(color: railColor, width: 3)),
+      ),
       child: Row(
         children: [
           Expanded(
@@ -1083,7 +1589,7 @@ class _HistoricalConstDialogState extends State<HistoricalConstDialog> {
                     ],
                   ],
                 ),
-                if (_failedVersions.contains(name))
+                if (failed)
                   Text('获取失败', style: TextStyle(fontSize: 11, color: cs.error))
                 else if (numValue == null)
                   Text(
@@ -1115,7 +1621,7 @@ class _HistoricalConstDialogState extends State<HistoricalConstDialog> {
           Text(
             _formatConst(numValue),
             style: TextStyle(
-              fontSize: numValue == null ? 14 : 18,
+              fontSize: numValue == null ? 14 : 19,
               fontWeight: FontWeight.w800,
               color: numValue == null
                   ? cs.onSurfaceVariant.withValues(alpha: 0.5)
@@ -1130,95 +1636,85 @@ class _HistoricalConstDialogState extends State<HistoricalConstDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final latestVersionName = _versionNames.isEmpty ? null : _versionNames.last;
-    return AlertDialog(
-      title: Row(
-        children: [
-          Icon(Icons.history, size: 20, color: cs.primary),
-          const SizedBox(width: 8),
-          const Text('历史定数', style: TextStyle(fontSize: 17)),
-        ],
-      ),
-      content: SizedBox(
-        width: 320,
-        child: _loading
-            ? const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    final String? latestVersionName = _versionNames.isEmpty
+        ? null
+        : _versionNames.last;
+
+    return Dialog(
+      clipBehavior: Clip.antiAlias,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420, maxHeight: 560),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: cs.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(Icons.history, size: 18, color: cs.primary),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      '历史定数',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            _buildHeader(context),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 32),
                 child: Center(child: CircularProgressIndicator()),
               )
-            : SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildHeader(context),
-                    const SizedBox(height: 8),
-                    for (var i = _versionNames.length - 1; i >= 0; i--)
-                      _buildVersionRow(
-                        context,
-                        _versionNames[i],
-                        _versionNames[i] == latestVersionName,
-                      ),
-                  ],
+            else
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = _versionNames.length - 1; i >= 0; i--)
+                        _buildVersionRow(
+                          context,
+                          _versionNames[i],
+                          _versionNames[i] == latestVersionName,
+                        ),
+                    ],
+                  ),
                 ),
               ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('关闭'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('关闭'),
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
-}
-
-// Widget returnappropriateimagewidget({
-//   required BuildContext context,
-//   required String url,
-// }) {
-//   if (MediaQuery.of(context).size.width > MediaQuery.of(context).size.height) {
-//     return
-//   }
-// }
-
-Widget _noteWidget({
-  required BuildContext context,
-  required Map<String, dynamic> song2,
-  required String notetype,
-}) {
-  return Expanded(
-    child: Padding(
-      padding: EdgeInsetsGeometry.all(3),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Theme.of(
-            context,
-          ).colorScheme.onPrimaryContainer.withValues(alpha: 0.2),
-          border: Border.all(
-            width: 1,
-            color: Theme.of(context).colorScheme.outline,
-          ),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text.rich(
-          TextSpan(
-            text: '${notetype[0].toUpperCase()}${notetype.substring(1)}\n',
-            children: [
-              TextSpan(
-                text: '${song2['notes'][notetype]}',
-                style: TextStyle(
-                  fontSize: 15,
-                  color: Theme.of(context).colorScheme.onPrimary,
-                ),
-              ),
-            ],
-          ),
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 10),
-        ),
-      ),
-    ),
-  );
 }

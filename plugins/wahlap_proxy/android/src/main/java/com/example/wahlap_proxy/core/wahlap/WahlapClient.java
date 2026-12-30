@@ -12,7 +12,9 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
 
@@ -92,7 +94,7 @@ public class WahlapClient {
         return cookies;
     }
 
-    /** 中二：index 0..13 = basic,advanced,expert,master,ultima,worldsEnd,recent,home,playerData,collection,nameplate,mapIcon,trophy,playlog */
+    /** 中二：index 0..14 = basic,advanced,expert,master,ultima,worldsEnd,recent,home,playerData,collection,nameplate,mapIcon,trophy,playlog,courseList */
     public Map<String, String> fetchChunithmScores(String authUrl, int[] difficulties) throws IOException {
         validateAuthUrl(authUrl, "chunithm");
         authUrl = authUrl.replace("http://", "https://");
@@ -138,6 +140,47 @@ public class WahlapClient {
             ResponseData page = fetchPage("https://maimai.wahlap.com/maimai-mobile/" + urls[1]);
             assertNotErrorPage(page.body, urls[0]);
             result.put(urls[0], page.body);
+        }
+        return result;
+    }
+
+    /**
+     * 中二：逐曲抓取单曲详情页（含每曲游玩次数 / PC 数）。
+     * record/musicDetail/ 是通用页面：先 POST record/musicGenre/sendMusicDetail/
+     * 提交 idx + genre + diff + token 指定曲目，再 GET record/musicDetail/ 渲染。
+     * 曲目三元组来自成绩列表页（basic..ultima 每曲条目的 hidden input）。
+     * 详情页一次返回该曲所有已游玩难度的数据（每难度一个 .music_box 块，
+     * 含分数/游玩次数/达成图标），因此同一 idx 只抓取一次，
+     * 该曲每个 diff 都映射到同一份 HTML。
+     * 返回 { "idx-diff": musicDetail HTML }。每曲两次请求，只传需要的曲目。
+     */
+    public Map<String, String> fetchChunithmMusicDetails(String authUrl, int[] idxList, int[] genreList, int[] diffList) throws IOException {
+        validateAuthUrl(authUrl, "chunithm");
+        authUrl = authUrl.replace("http://", "https://");
+        debug("fetchChunithmMusicDetails: " + authUrl + " songs=" + idxList.length);
+        ResponseData resp = fetchPage(authUrl);
+        assertNotErrorPage(resp.body, "chunithm 授权链接");
+        String token = getCookieValue("_t");
+        Map<String, String> result = new HashMap<>();
+        Set<Integer> fetched = new HashSet<>();
+        for (int i = 0; i < idxList.length; i++) {
+            int idx = idxList[i];
+            if (!fetched.add(idx)) {
+                continue;
+            }
+            int genre = genreList[i];
+            int diff = diffList[i];
+            ResponseData post = execute("POST", "https://chunithm.wahlap.com/mobile/record/musicGenre/sendMusicDetail/",
+                    "idx=" + idx + "&genre=" + genre + "&diff=" + diff + "&token=" + token,
+                    formHeaders(), false, false);
+            debug("POST sendMusicDetail idx=" + idx + " diff=" + diff + " -> bodyLen=" + (post.body == null ? "null" : String.valueOf(post.body.length())));
+            ResponseData page = fetchPage("https://chunithm.wahlap.com/mobile/record/musicDetail/");
+            assertNotErrorPage(page.body, "musicDetail(idx=" + idx + ")");
+            for (int j = 0; j < idxList.length; j++) {
+                if (idxList[j] == idx) {
+                    result.put(idxList[j] + "-" + diffList[j], page.body);
+                }
+            }
         }
         return result;
     }
@@ -194,6 +237,7 @@ public class WahlapClient {
             case 11: return new String[]{null, "collection/mapIcon"};
             case 12: return new String[]{null, "collection/trophy/setMain"};
             case 13: return new String[]{null, "record/playlog"};
+        case 14: return new String[]{null, "record/courseList/"};
         }
         throw new IllegalArgumentException("chunithm difficulty index: " + diff);
     }
@@ -214,6 +258,7 @@ public class WahlapClient {
             case 11: return "mapIcon";
             case 12: return "trophy";
             case 13: return "playlog";
+        case 14: return "courseList";
         }
         throw new IllegalArgumentException("chunithm difficulty index: " + diff);
     }

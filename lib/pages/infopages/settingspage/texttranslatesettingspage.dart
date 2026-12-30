@@ -15,7 +15,7 @@ class _TextTranslateSettingsPageState extends State<TextTranslateSettingsPage> {
   final TextEditingController projectIdController = TextEditingController();
   final TextEditingController llmBaseUrlController = TextEditingController();
   final TextEditingController llmModelController = TextEditingController();
-  final TextEditingController llmAPIKeyontroller = TextEditingController();
+  final TextEditingController llmAPIKeyController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   bool _obscureSecretKey = true;
   String _selectedType = 'aliyunmt';
@@ -27,6 +27,10 @@ class _TextTranslateSettingsPageState extends State<TextTranslateSettingsPage> {
     setState(() {
       secretIdController.text = result['accessKeyId'] ?? '';
       secretKeyController.text = result['accessKeySecret'] ?? '';
+      _selectedType = result['translationType'] ?? 'aliyunmt';
+      llmBaseUrlController.text = result['llmBaseUrl'] ?? '';
+      llmModelController.text = result['llmModel'] ?? '';
+      llmAPIKeyController.text = result['llmAPIKey'] ?? '';
       _selectedType = result['translationType'] ?? 'aliyunmt';
       // projectIdController.text = result['projectId'];
     });
@@ -151,7 +155,7 @@ class _TextTranslateSettingsPageState extends State<TextTranslateSettingsPage> {
                                 await savetexttranslateconfig(
                                   secretId: secretIdController.text,
                                   secretKey: secretKeyController.text,
-                                  llmAPIKey: llmAPIKeyontroller.text,
+                                  llmAPIKey: llmAPIKeyController.text,
                                   llmBaseUrl: llmBaseUrlController.text,
                                   llmModel: llmModelController.text,
                                   selectedType: _selectedType,
@@ -227,7 +231,7 @@ class _TextTranslateSettingsPageState extends State<TextTranslateSettingsPage> {
                         ),
                         const SizedBox(height: 16),
                         TextField(
-                          controller: llmAPIKeyontroller,
+                          controller: llmAPIKeyController,
                           obscureText: true,
                           decoration: InputDecoration(
                             labelText: 'API Key',

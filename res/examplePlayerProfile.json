@@ -1,0 +1,150 @@
+{
+    "name": "DevinTom",
+    "level": 1,
+    "rating": 0.18,
+    "rating_possession": "normal",
+    "friend_code": 123456789000000,
+    "class_emblem": {
+        "base": 0,
+        "medal": 0
+    },
+    "reborn_count": 0,
+    "over_power": 13.2,
+    "over_power_progress": 0.01,
+    "currency": 4500,
+    "total_currency": 5000,
+    "total_play_count": 2,
+    "trophy": {
+        "id": 866
+    },
+    "character": {
+        "id": 16620,
+        "level": 1
+    },
+    "name_plate": {
+        "id": 10131
+    },
+    "map_icon": {
+        "id": 19
+    },
+    "trend": [
+        {
+            "rating": 11.530318399999999,
+            "bests_rating": 15.308634666666665,
+            "selections_rating": 15.068572,
+            "new_bests_rating": 5.862844000000001,
+            "date": "2026-09-19"
+        },
+        {
+            "rating": 13.003047599999997,
+            "bests_rating": 15.33182933333333,
+            "selections_rating": 15.099547999999999,
+            "new_bests_rating": 9.509875000000001,
+            "date": "2026-10-03"
+        },
+        {
+            "rating": 14.1735236,
+            "bests_rating": 15.33386133333333,
+            "selections_rating": 15.116924000000001,
+            "new_bests_rating": 12.433017,
+            "date": "2026-10-11"
+        },
+        {
+            "rating": 15.092944399999997,
+            "bests_rating": 15.33386133333333,
+            "selections_rating": 15.116924000000001,
+            "new_bests_rating": 14.731568999999999,
+            "date": "2026-12-26"
+        }
+    ],
+    "scores": [
+        {
+            "id": 823,
+            "song_name": "Opfer",
+            "level": "15",
+            "level_index": 3,
+            "score": 989128,
+            "rating": 15.56512,
+            "over_power": 77.8256,
+            "clear": "clear",
+            "full_combo": null,
+            "full_chain": null,
+            "rank": "s",
+            "play_time": "2026-08-28T09:11:00Z",
+            "upload_time": "2026-08-29T11:21:27Z",
+            "last_played_time": "2026-08-28T09:11:00Z"
+        },
+        {
+            "id": 2718,
+            "song_name": "I Wanna",
+            "level": "15",
+            "level_index": 3,
+            "score": 983360,
+            "rating": 15.5344,
+            "over_power": 77.672,
+            "clear": "clear",
+            "full_combo": null,
+            "full_chain": null,
+            "rank": "s",
+            "play_time": "2026-10-03T10:55:00Z",
+            "upload_time": "2026-10-03T11:00:39Z",
+            "last_played_time": "2026-10-03T10:55:00Z"
+        }
+    ],
+    "bests_score": {
+        "bests": [
+            {
+                "id": 823,
+                "song_name": "Opfer",
+                "level": "15",
+                "level_index": 3,
+                "score": 989128,
+                "rating": 15.56512,
+                "over_power": 77.8256,
+                "clear": "clear",
+                "full_combo": null,
+                "full_chain": null,
+                "rank": "s",
+                "play_time": "2026-08-28T09:11:00Z",
+                "upload_time": "2026-08-29T11:21:27Z",
+                "last_played_time": "2026-08-28T09:11:00Z"
+            }
+        ],
+        "new_bests": [
+            {
+                "id": 2825,
+                "song_name": "最終鬼畜妹フランドール・S (Chroma Remix)",
+                "level": "15",
+                "level_index": 3,
+                "score": 988333,
+                "rating": 15.53332,
+                "over_power": 77.6666,
+                "clear": "clear",
+                "full_combo": null,
+                "full_chain": null,
+                "rank": "s",
+                "play_time": "2026-09-19T03:04:00Z",
+                "upload_time": "2026-09-19T03:11:45Z",
+                "last_played_time": "2026-09-19T03:04:00Z"
+            }
+        ],
+        "selections": [
+            {
+                "id": 2417,
+                "song_name": "LiftOff",
+                "level": "14+",
+                "level_index": 3,
+                "score": 986769,
+                "rating": 15.17076,
+                "over_power": 75.8538,
+                "clear": "clear",
+                "full_combo": null,
+                "full_chain": null,
+                "rank": "s",
+                "play_time": "2026-08-28T07:37:00Z",
+                "upload_time": "2026-08-29T11:21:27Z",
+                "last_played_time": "2026-08-28T07:37:00Z"
+            }
+        ]
+    }
+}

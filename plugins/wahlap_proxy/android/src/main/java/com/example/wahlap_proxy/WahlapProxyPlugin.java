@@ -254,6 +254,23 @@ public class WahlapProxyPlugin implements FlutterPlugin, ActivityAware, MethodCa
                 });
                 break;
             }
+            case "fetchChunithmMusicDetails": {
+                final String authUrl = call.argument("authUrl");
+                final ArrayList<Integer> idxList = call.argument("idxList");
+                final ArrayList<Integer> genreList = call.argument("genreList");
+                final ArrayList<Integer> diffList = call.argument("diffList");
+                runAsync(result, () -> {
+                    try {
+                        return new WahlapClient().fetchChunithmMusicDetails(authUrl,
+                                toIntArray(idxList), toIntArray(genreList), toIntArray(diffList));
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    } finally {
+                        HookManager.clearHooking();
+                    }
+                });
+                break;
+            }
             case "getHookUrl": {
                 // 微信会拦截 127.0.0.1 链接，因此使用被本 VPN 劫持的 hook 域名；
                 // 未启动 VPN 时退回 127.0.0.1（桌面/浏览器场景仍可用）。

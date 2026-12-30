@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'package:chusearchsong_flutter/function/request.dart';
 import 'package:chusearchsong_flutter/function/writeandreadfun.dart';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
@@ -11,6 +12,16 @@ import 'package:intl/intl.dart';
 ///
 /// 需要先到阿里云控制台获取 AccessKeyId 和 AccessKeySecret
 /// 开通机器翻译服务: https://www.aliyun.com/product/ai/base_alimt
+
+Future<String> translateText(String text) async {
+  Map<String, dynamic> config = await (await ReadData.create()).readConfig();
+  if (config['texttranslate']['translationType'] == 'llm') {
+    return await requestllmTranslation(text);
+  } else {
+    return await (await AliTextTranslate.create()).translate(text: text);
+  }
+}
+
 class AliTextTranslate {
   late final String accessKeyId;
   late final String accessKeySecret;

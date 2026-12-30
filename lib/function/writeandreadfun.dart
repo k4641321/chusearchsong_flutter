@@ -276,6 +276,11 @@ class WriteData {
   Future<void> writeB50History(Map<String, dynamic> history) async {
     await LocalDB.Post('B50History', history);
   }
+
+  Future<void> writePlayerProfile(Map<String, dynamic> playerProfile) async {
+    await LocalDB.Post('PlayerProfile', playerProfile);
+  }
+
 }
 
 class ReadData {
@@ -412,6 +417,18 @@ class ReadData {
     final model = result.getOrDefault(null);
     return Map<String, dynamic>.from(normalizeJson(model?.data) ?? {});
   }
+
+  Future<Map<String, dynamic>> readPlayerProfile() async {
+    final result = await LocalDB.GetById('PlayerProfile');
+    final model = result.getOrDefault(null);
+    return Map<String, dynamic>.from(normalizeJson(model?.data) ?? {});
+  }
+
+  Future<List> readCourseData() async {
+    final result = await LocalDB.GetById('course');
+    final model = result.getOrDefault(null);
+    return List.from(normalizeJson(model?.data['courses']) ?? []);
+  }
 }
 
 class SongDataStore {
@@ -530,11 +547,11 @@ class SongDataStore {
           normalizeJson(await read.readPlayerRatingTrendData()),
         );
       }),
-      safeLoad('Config', () async {
-        backendUrl =
-            (await read.readConfig())['backendUrl'] ??
-            "chusearchsong.devintom.top";
-      }),
+      // safeLoad('Config', () async {
+      //   backendUrl =
+      //       (await read.readConfig())['backendUrl'] ??
+      //       "chusearchsong.devintom.top";
+      // }),
     ]);
 
     loaded = true;

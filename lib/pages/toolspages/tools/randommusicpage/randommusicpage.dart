@@ -88,6 +88,8 @@ class _RandomMusicPageState extends State<RandomMusicPage> {
         0,
         0,
         selectedDifficultyIndex,
+        null,
+        null,
       );
       if (!mounted) return;
       List<Widget> results = await search(

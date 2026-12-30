@@ -98,10 +98,7 @@ class _CollectibleInfoPageState extends State<CollectibleInfoPage> {
                   //   sourceText: charatext,
                   //   context: context,
                   // );
-                  final translate1 = await AliTextTranslate.create();
-                  final String translate2 = await translate1.translate(
-                    text: charatext,
-                  );
+                  final String translate2 = await translateText(charatext);
                   setState(() {
                     translate = translate2;
                   });
@@ -1046,9 +1043,8 @@ class _CollectibleInfoPageState extends State<CollectibleInfoPage> {
                           //   sourceText: newdata['description'],
                           //   context: context,
                           // );
-                          final translate1 = await AliTextTranslate.create();
-                          final String result = await translate1.translate(
-                            text: newdata['description'],
+                          final String result = await translateText(
+                            newdata['description'],
                           );
                           if (!mounted) return;
                           setState(() {
@@ -1075,9 +1071,8 @@ class _CollectibleInfoPageState extends State<CollectibleInfoPage> {
                           //   sourceText: newdata['name'],
                           //   context: context,
                           // );
-                          final translate1 = await AliTextTranslate.create();
-                          final String result = await translate1.translate(
-                            text: newdata['name'],
+                          final String result = await translateText(
+                            newdata['name'],
                           );
                           if (!mounted) return;
                           setState(() {

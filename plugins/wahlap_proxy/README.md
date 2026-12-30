@@ -66,17 +66,17 @@ await WahlapProxy.stopProxy();
 
 ### 难度 / 页面索引
 
-| 游戏 | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| chunithm | basic | advanced | expert | master | ultima | worldsEnd | recent | home | playerData | collection | nameplate | mapIcon | trophy | playlog |
-| maimai | Basic | Advanced | Expert | Master | Re:Master | utage | friendCode | collection | nameplate | frame | record | — | — |
+| 游戏 | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| chunithm | basic | advanced | expert | master | ultima | worldsEnd | recent | home | playerData | collection | nameplate | mapIcon | trophy | playlog | courseList |
+| maimai | Basic | Advanced | Expert | Master | Re:Master | utage | friendCode | collection | nameplate | frame | record | — | — | — |
 
 chunithm 各页面对应的源页面：
 
 - 玩家信息：`home/playerData`
 - 角色收藏：`collection` ；名牌版：`collection/nameplate` ；地图头像：`collection/mapIcon`
 - 主称号（仅图片称号可用）：`collection/trophy/setMain`
-- 最近游玩记录：`record/playlog`
+- 最近游玩记录：`record/playlog`；段位认定：`record/courseList/`
 - 最佳成绩 BASIC ~ ULTIMA：`record/musicGenre` ；WORLD'S END：`record/worldsEndList`
 - 主页：`home/`；Rating 最近：`home/playerData/ratingDetailRecent/`
 
@@ -90,6 +90,51 @@ maimai 各页面对应的源页面（`https://maimai.wahlap.com/maimai-mobile/` 
 - 宴会场：`record/musicGenre/search/?genre=99&diff=10`
 
 chunithm 默认抓取 0..8（成绩相关页面）；maimai 默认抓取 0..6（成绩 + 宴会场 + 玩家信息）。收藏品类页面按需传入 `difficulties`。
+
+常用组合：
+
+- 玩家信息：索引 `8`（`home/playerData`，含玩家名 / Rating / 好友码 / 总游玩次数等）
+- 段位认定：索引 `14`（`record/courseList/`）
+- 乐曲 PC 数（可选）：索引 `13`（`record/playlog`，按游玩记录聚合每曲游玩次数）
+
+
+### 乐曲 PC 数（游玩次数）
+
+`record/musicDetail/` 是单曲详情页（含游玩次数），但它是通用链接，不能直接指定曲目：
+需要先 `POST record/musicGenre/sendMusicDetail/` 提交 `idx`（乐曲 id）+ `genre` + `diff`（难度）+ `token`，
+再 `GET record/musicDetail/` 渲染该曲详情（POST-Redirect-GET 模式）。
+
+曲目三元组来自成绩列表页（basic..ultima）HTML 中每曲条目的 hidden input：
+
+```html
+<form action=".../record/musicGenre/sendMusicDetail/" method="post">
+  <div class="w388 musiclist_box bg_basic">
+    <div class="music_title">曲名</div>
+    <input type="hidden" name="idx" value="2864" />
+    <input type="hidden" name="genre" value="99"/>
+    <input type="hidden" name="diff" value="0" />
+    <input type="hidden" name="token" value="..." />
+  </div>
+</form>
+```
+
+详情页一次返回该曲**所有已游玩难度**的数据 —— 每个已游玩难度一个 `.music_box` 块（如 `bg_advanced` / `bg_expert` / `bg_master`），内含该难度的分数、游玩次数、达成图标；未游玩的难度不出现。因此同一曲目只需抓取一次，多个难度共享同一份 HTML。
+
+游玩次数的 DOM 结构（在难度块内）：`游玩次数：` 标题旁的 `<div class="musicdata_score_num"><span class="text_b">1次</span></div>`。
+
+插件封装为 `fetchChunithmMusicDetails`：
+
+```dart
+// 从已抓取的 basic..ultima 页面解析出曲目三元组后：
+final details = await WahlapProxy.fetchChunithmMusicDetails(authUrl, [
+  (idx: 2864, genre: 99, diff: 0),
+  (idx: 8001, genre: 99, diff: 4),
+]);
+// details: {'2864-0': '<html>...', '8001-4': '<html>...'}
+// musicDetail HTML 内含该曲的游玩次数（PC 数）等明细
+```
+
+同一 `idx` 只抓取一次（详情页含所有已游玩难度），传入的每个 `(idx, diff)` 三元组都会得到对应键的 HTML。每曲两次请求（POST + GET），曲目多时耗时较长，只传需要的曲目（如仅已有成绩的）。
 
 ### 错误处理
 
@@ -138,6 +183,3 @@ hook 链接打开一次后如果再次打开一直显示「查分进程已开始
   Linux 走 `gsettings`
 - 停止时自动恢复原系统代理设置
 
-## License
-
-MIT

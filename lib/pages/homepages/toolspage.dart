@@ -1,4 +1,5 @@
 import 'package:chusearchsong_flutter/function/writeandreadfun.dart';
+import 'package:chusearchsong_flutter/pages/toolspages/information/coursepage.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:chusearchsong_flutter/pages/toolspages/information/brandprogresspage/brandprogresspage.dart';
 import 'package:chusearchsong_flutter/pages/toolspages/information/chunithmnewspage.dart';
@@ -202,6 +203,11 @@ class _ToolPageState extends State<ToolPage> {
       title: '信息',
       icon: Icons.info_outline_rounded,
       items: [
+        _ToolItem(
+          title: '段位认定',
+          icon: Icons.functions_outlined,
+          pageBuilder: (_) => Coursepage(),
+        ),
         _ToolItem(
           title: '牌子进度',
           icon: Icons.emoji_events_outlined,

@@ -80,6 +80,23 @@ class ImplementNative extends WahlapProxyPlatform {
   }
 
   @override
+  Future<Map<String, String>> fetchChunithmMusicDetails(
+    String authUrl,
+    List<({int idx, int genre, int diff})> songs,
+  ) async {
+    final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+      'fetchChunithmMusicDetails',
+      {
+        'authUrl': authUrl,
+        'idxList': songs.map((s) => s.idx).toList(),
+        'genreList': songs.map((s) => s.genre).toList(),
+        'diffList': songs.map((s) => s.diff).toList(),
+      },
+    );
+    return (res ?? const {}).map((k, v) => MapEntry(k.toString(), v.toString()));
+  }
+
+  @override
   Stream<Map<String, dynamic>> get events =>
       _eventChannel.receiveBroadcastStream().map(
             (e) => Map<String, dynamic>.from(e as Map),
