@@ -1,0 +1,5 @@
+# API 反向代理（必须放在 SPA 兜底规则之前）
+/api/*    https://chusearchsong.devintom.top/api/:splat   200!
+
+# SPA 路由重定向：所有路径都返回 index.html
+/*    /index.html   200
