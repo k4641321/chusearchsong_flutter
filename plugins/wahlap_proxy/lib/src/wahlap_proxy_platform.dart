@@ -45,6 +45,12 @@ abstract class WahlapProxyPlatform extends PlatformInterface {
     throw UnsupportedError('当前平台不支持');
   }
 
+  /// 捕获代理监听的端口；0 表示当前平台没有捕获代理或代理尚未启动。
+  ///
+  /// iOS 无法在 App 内设置系统代理，需要把这个端口提示给用户，由用户手动
+  /// 配置 Wi-Fi HTTP 代理指向 `127.0.0.1:<端口>`。
+  Future<int> getCapturePort() async => 0;
+
   Future<String> getHookUrl(String type) {
     throw UnsupportedError('当前平台不支持');
   }

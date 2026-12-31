@@ -10,7 +10,7 @@ A Flutter plugin that ports the core proxy & capture functionality of
 
 | Android | iOS | Windows | macOS | Linux |
 |:---:|:---:|:---:|:---:|:---:|
-| ✅ VPN 劫持 | ✅ 本地 hook | ✅ 系统代理劫持 | ✅ 系统代理劫持 | ✅ 系统代理劫持 |
+| ✅ VPN 劫持 | ✅ 本地 hook + 手动代理 | ✅ 系统代理劫持 | ✅ 系统代理劫持 | ✅ 系统代理劫持 |
 
 各平台捕获原理（同一目标：截获 `tgk-wcaime.wahlap.com` 的明文 OAuth 回跳）：
 
@@ -20,6 +20,74 @@ A Flutter plugin that ports the core proxy & capture functionality of
   授权链接的 `redirect_uri` 已降级为 http，token 回跳是明文请求，经代理时被捕获
 - **iOS**：本地 hook 服务器（iOS 不允许 App 内设置系统代理，用户手动配置 Wi-Fi
   HTTP 代理指向 127.0.0.1 后同样可捕获）
+
+## iOS 配置（宿主 App 的 Info.plist）
+
+插件在 iOS 上是纯 Dart 实现（`dartPluginClass: WahlapProxyRegister`），
+没有原生代码、不需要改 Podfile，也**不要**手改 `GeneratedPluginRegistrant.m`
+（由 `.dart_tool/flutter_build/dart_plugin_registrant.dart` 自动生成）。
+
+但 hook 服务器与捕获代理都跑在本机回环地址上，且 OAuth 回跳被降级成明文 http，
+所以宿主 App 的 `ios/Runner/Info.plist` 必须放宽 ATS：
+
+```xml
+<key>NSAppTransportSecurity</key>
+<dict>
+    <!-- 放行 unqualified domain / .local / IP 直连（127.0.0.1 属 IP 直连） -->
+    <key>NSAllowsLocalNetworking</key>
+    <true/>
+    <key>NSExceptionDomains</key>
+    <dict>
+        <!-- iOS 17+ 默认禁止直连 IP，需显式列出回环地址 -->
+        <key>127.0.0.1</key>
+        <dict>
+            <key>NSExceptionAllowsInsecureHTTPLoads</key>
+            <true/>
+        </dict>
+    </dict>
+</dict>
+<!-- 可选：回环地址本身不触发本地网络权限，但若以后要访问局域网/组播则必须有 -->
+<key>NSLocalNetworkUsageDescription</key>
+<string>用于在本机启动授权 hook 服务并捕获华立（wahlap）登录回调</string>
+```
+
+说明：
+
+- 只用了最小放宽，**没有**开启 `NSAllowsArbitraryLoads`；
+- 插件 socket 只 `bind` 到 `InternetAddress.loopbackIPv4`（`hook_server.dart`、
+  `capture_proxy.dart`），不监听局域网，因此**不需要** `NSBonjourServices`；
+  访问 `127.0.0.1` 也不会弹本地网络权限框，`NSLocalNetworkUsageDescription`
+  属于预防性配置；
+- `NSExceptionAllowsInsecureHTTPLoads` 的域名条目不能带端口、不支持通配符；
+- 若业务代码还有其它明文 http 域名（如 `sega-register.wahlap.net`、
+  高德瓦片 `wprd04.is.autonavi.com`），另需各自加一条 `NSExceptionDomains` 条目。
+
+iOS 使用前提：应用内无法设置系统代理，必须提示用户进入
+**设置 → 无线局域网 → 当前网络 → 配置代理 → 手动**，服务器填 `127.0.0.1`，
+端口填捕获代理端口。端口由 [`WahlapProxy.getCapturePort()`] 提供（代理未启动时为 0），
+用完记得手动关掉代理。
+
+```dart
+await WahlapProxy.startProxy();
+final port = await WahlapProxy.getCapturePort(); // 例如 52341
+// 引导用户把 Wi-Fi HTTP 代理设为 127.0.0.1:port
+```
+
+## macOS 配置（entitlements）
+
+macOS 走「捕获代理 + 系统代理劫持」，App 既是 socket 服务端（监听回环端口、
+执行 `networksetup`）又是客户端（代理转发、抓取成绩页），因此
+`macos/Runner/DebugProfile.entitlements` 与 `macos/Runner/Release.entitlements`
+都必须开启：
+
+```xml
+<key>com.apple.security.network.client</key>
+<true/>
+<key>com.apple.security.network.server</key>
+<true/>
+```
+
+沙箱下缺 `network.client` 会让所有出站连接（含代理转发与成绩抓取）直接失败。
 
 ## 功能
 
@@ -50,6 +118,9 @@ final granted = await WahlapProxy.prepareProxy();
 
 // 2. 启动劫持（Android: VPN / 桌面: 系统代理 / iOS: hook 服务器）
 await WahlapProxy.startProxy();
+
+// iOS 需手动配置 Wi-Fi 代理，端口从这里取（代理未启动时为 0）
+final port = await WahlapProxy.getCapturePort();
 
 // 3. 把 hook 链接发给用户，在微信/浏览器中打开
 final hookUrl = await WahlapProxy.getHookUrl('chunithm');

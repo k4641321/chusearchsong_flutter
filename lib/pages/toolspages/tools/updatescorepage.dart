@@ -24,6 +24,18 @@ class _UpdatescorepageState extends State<Updatescorepage> {
   bool _isUploading = false;
   String _statusMessage = '等待开始';
 
+  /// 捕获代理端口（iOS 需提示用户手动填写到 Wi-Fi 代理里）。
+  int? _capturePort;
+
+  /// iOS 不允许应用内设置系统代理，需要引导用户手动配置。
+  bool get _isIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+  Future<void> _refreshCapturePort() async {
+    final port = await WahlapProxy.getCapturePort();
+    if (!mounted) return;
+    setState(() => _capturePort = port > 0 ? port : null);
+  }
+
   Future<void> init() async {
     // wahlapClient = WahlapClient();
   }
@@ -52,6 +64,11 @@ class _UpdatescorepageState extends State<Updatescorepage> {
           }
           break;
         case 'status': // running / stopped
+          if (mounted && event['data'] == 'running') {
+            unawaited(_refreshCapturePort());
+          } else if (mounted) {
+            setState(() => _capturePort = null);
+          }
           break;
         case 'log': // 运行日志
           break;
@@ -147,6 +164,7 @@ class _UpdatescorepageState extends State<Updatescorepage> {
                                     await WahlapProxy.prepareProxy();
                                 if (granted) {
                                   await WahlapProxy.startProxy();
+                                  await _refreshCapturePort();
                                 } else {
                                   if (mounted) {
                                     setState(() {
@@ -157,6 +175,9 @@ class _UpdatescorepageState extends State<Updatescorepage> {
                                 }
                               } else {
                                 await WahlapProxy.stopProxy();
+                                if (mounted) {
+                                  setState(() => _capturePort = null);
+                                }
                               }
                             },
                             isFirst: true,
@@ -164,6 +185,10 @@ class _UpdatescorepageState extends State<Updatescorepage> {
                           ),
                         ),
                         const SizedBox(height: 12),
+                        if (_isIos) ...[
+                          _buildIosProxyGuide(cs),
+                          const SizedBox(height: 12),
+                        ],
                         _buildStepCard(
                           cs: cs,
                           number: '02',
@@ -569,6 +594,134 @@ class _UpdatescorepageState extends State<Updatescorepage> {
             child,
           ],
         ),
+      ),
+    );
+  }
+
+  /// iOS 专属：应用内无法设置系统代理，只能引导用户手动把 Wi-Fi 代理指向
+  /// 本机捕获代理端口。
+  Widget _buildIosProxyGuide(ColorScheme cs) {
+    final port = _capturePort;
+    final String endpoint = port == null ? '127.0.0.1:<端口>' : '127.0.0.1:$port';
+    return _buildStepCard(
+      cs: cs,
+      number: 'iOS',
+      title: '手动配置代理',
+      icon: Icons.settings_ethernet_rounded,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'iOS 不允许应用自动修改系统代理，请手动设置一次：',
+            style: TextStyle(color: cs.onSurfaceVariant, height: 1.45),
+          ),
+          const SizedBox(height: 10),
+          _buildIosGuideLine(cs, '1', '打开「设置 → 无线局域网」，点击当前 Wi-Fi 右侧的 ⓘ'),
+          _buildIosGuideLine(cs, '2', '下滑到底部「配置代理」，选择「手动」'),
+          _buildIosGuideLine(cs, '3', '服务器填 127.0.0.1，端口填下方显示的端口'),
+          _buildIosGuideLine(cs, '4', '完成授权后回到这里关闭代理，避免其它 App 无法联网'),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: cs.primaryContainer.withAlpha(120),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: cs.primary.withAlpha(40)),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.lan_rounded, size: 20, color: cs.primary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '服务器 / 端口',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: cs.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      SelectableText(
+                        endpoint,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: 'monospace',
+                          color: port == null
+                              ? cs.onSurfaceVariant
+                              : cs.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: '复制端口',
+                  onPressed: port == null
+                      ? null
+                      : () async {
+                          await Clipboard.setData(ClipboardData(text: '$port'));
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('端口已复制')),
+                          );
+                        },
+                  icon: const Icon(Icons.copy_rounded, size: 20),
+                ),
+              ],
+            ),
+          ),
+          if (port == null) ...[
+            const SizedBox(height: 8),
+            Text(
+              '请先开启第 01 步代理，端口在代理启动后才可用。',
+              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildIosGuideLine(ColorScheme cs, String index, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 20,
+            height: 20,
+            margin: const EdgeInsets.only(top: 2, right: 8),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: cs.primaryContainer,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              index,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: cs.onPrimaryContainer,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.45,
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

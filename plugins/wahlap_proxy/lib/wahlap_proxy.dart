@@ -62,6 +62,13 @@ class WahlapProxy {
   /// 劫持是否正在运行。
   static Future<bool> isProxyRunning() => _platform.isProxyRunning();
 
+  /// 捕获代理监听的端口；0 表示没有捕获代理或代理尚未启动。
+  ///
+  /// iOS 无法在 App 内设置系统代理：调用 [startProxy] 后需要用这个端口
+  /// 提示用户手动把 Wi-Fi HTTP 代理设为 `127.0.0.1:<端口>`，授权回跳
+  /// 才会被捕获。桌面平台由插件自动设置系统代理，一般无需使用。
+  static Future<int> getCapturePort() => _platform.getCapturePort();
+
   // ---- 授权链接 ----
 
   /// 获取 hook 短链接（发到微信/浏览器里打开）。[type] 为 "maimai" 或 "chunithm"。

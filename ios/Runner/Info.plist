@@ -2,6 +2,36 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- wahlap_proxy 在本机 127.0.0.1:8284/9457 起 hook 服务器，
+	     授权回跳为明文 http，需要放行本地网络的 ATS 例外 -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+		<key>NSExceptionDomains</key>
+		<dict>
+			<!-- iOS 17+ 默认禁止直连 IP，这里显式放行 hook 服务器/捕获代理的回环地址 -->
+			<key>127.0.0.1</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+			</dict>
+			<!-- 机厅列表接口使用明文 http -->
+			<key>sega-register.wahlap.net</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+			</dict>
+			<!-- 附近机厅地图使用明文 http 瓦片 -->
+			<key>wprd04.is.autonavi.com</key>
+			<dict>
+				<key>NSExceptionAllowsInsecureHTTPLoads</key>
+				<true/>
+			</dict>
+		</dict>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>用于在本机启动授权 hook 服务并捕获华立（wahlap）登录回调</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>用于搜索附近的机厅</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
@@ -29,6 +59,11 @@
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>bilibili</string>
+		<string>mqq</string>
+		<string>myqqapi</string>
+		<string>baidumap</string>
+		<string>qqmap</string>
+		<string>amapuri</string>
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>

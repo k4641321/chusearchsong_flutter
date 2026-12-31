@@ -115,6 +115,9 @@ class ImplementLocal extends WahlapProxyPlatform {
   Future<bool> isProxyRunning() async => _running;
 
   @override
+  Future<int> getCapturePort() async => _captureProxy?.boundPort ?? 0;
+
+  @override
   Future<String> getHookUrl(String type) async {
     final n = type == 'maimai' ? '0' : '1';
     return 'http://127.0.0.1:${HookServer.hookPort}/$n';
